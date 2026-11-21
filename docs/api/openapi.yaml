@@ -4,16 +4,18 @@ info:
   version: 0.1.0
   description: |
     Initial contract for event discovery and the participation lifecycle.
-    GET /api/health, GET /api/events, and GET /api/events/{event_id}
-    are implemented. Other operations are planned and must not be treated
+    GET /api/health, GET /api/events, GET /api/events/{event_id}, and
+    GET /api/auth/me are implemented. Other operations are planned and must not be treated
     as live until their FastAPI routes are delivered.
     Organizer draft creation and publication are implemented as internal
-    application services, but their HTTP routes are not exposed until
-    authenticated organizer identity is available.
+    application services; their HTTP routes remain unavailable.
+    JWT verification requires a server-side secret; token issuance and
+    account management are not yet implemented.
     Event catalog response fields will expand separately.
 tags:
   - name: Health
   - name: Events
+  - name: Authentication
   - name: Participation
   - name: Partner Catalog
 paths:
@@ -30,6 +32,30 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
+  /api/auth/me:
+    get:
+      tags: [Authentication]
+      operationId: get_authenticated_user
+      x-implementation-status: implemented
+      summary: Identify the authenticated caller
+      description: Verify an HS256 JWT issued by localloop for localloop-api.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Verified identity from a valid JWT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthenticatedUser'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          description: JWT verification has not been configured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/events:
     get:
       tags: [Events]
@@ -312,6 +338,17 @@ components:
         status:
           type: string
           const: ok
+    AuthenticatedUser:
+      type: object
+      required: [id, role]
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+        role:
+          type: string
+          enum: [participant, organizer]
     EventDraftRequest:
       type: object
       required: [title, capacity]
