@@ -8,7 +8,7 @@ II3160 Teknologi Sistem Terintegrasi · II3140 Pengembangan Aplikasi Web & Mobil
 
 Institut Teknologi Bandung · Kelas K01
 
-> **Informasi dokumen (22 November 2026):** README ini menjelaskan fitur yang tersedia dalam kode dan cara mengujinya secara lokal. Alamat HTTPS publik merupakan alamat **tujuan deployment**, bukan bukti bahwa layanan sudah online. Integrasi AERIVA sudah dapat diuji menggunakan respons simulasi; aplikasi Expo, Docker/STB, dan integrasi CourtSlot belum tersedia sebagai layanan siap pakai.
+> **Informasi dokumen (22 November 2026):** README ini menjelaskan fitur yang tersedia dalam kode dan cara mengujinya secara lokal. Alamat HTTPS publik merupakan alamat **tujuan deployment**, bukan bukti bahwa layanan sudah online. Integrasi AERIVA sudah dapat diuji menggunakan respons simulasi; konfigurasi Docker tersedia tetapi deployment STB belum terverifikasi. Aplikasi Expo memiliki layar autentikasi dan tampilan awal berbasis API; layar lain dan integrasi CourtSlot masih dikembangkan.
 
 ## Daftar isi
 
@@ -18,15 +18,16 @@ Institut Teknologi Bandung · Kelas K01
 4. [Arsitektur sistem](#arsitektur-sistem)
 5. [Struktur repositori](#struktur-repositori)
 6. [Persyaratan dan instalasi](#persyaratan-dan-instalasi)
-7. [Konfigurasi dan keamanan kredensial](#konfigurasi-dan-keamanan-kredensial)
-8. [Menjalankan layanan dan menggunakan LocalLoop](#menjalankan-layanan-dan-menggunakan-localloop)
-9. [Daftar endpoint API](#daftar-endpoint-api)
-10. [Autentikasi, hak akses, dan kode respons](#autentikasi-hak-akses-dan-kode-respons)
-11. [Integrasi AERIVA dan CourtSlot](#integrasi-aeriva-dan-courtslot)
-12. [Database dan pengujian](#database-dan-pengujian)
-13. [Deployment dan alamat layanan](#deployment-dan-alamat-layanan)
-14. [Dokumentasi dan berkas pengumpulan](#dokumentasi-dan-berkas-pengumpulan)
-15. [Batasan sistem](#batasan-sistem)
+7. [Aplikasi mobile (Expo)](#aplikasi-mobile-expo)
+8. [Konfigurasi dan keamanan kredensial](#konfigurasi-dan-keamanan-kredensial)
+9. [Menjalankan layanan dan menggunakan LocalLoop](#menjalankan-layanan-dan-menggunakan-localloop)
+10. [Daftar endpoint API](#daftar-endpoint-api)
+11. [Autentikasi, hak akses, dan kode respons](#autentikasi-hak-akses-dan-kode-respons)
+12. [Integrasi AERIVA dan CourtSlot](#integrasi-aeriva-dan-courtslot)
+13. [Database dan pengujian](#database-dan-pengujian)
+14. [Deployment dan alamat layanan](#deployment-dan-alamat-layanan)
+15. [Dokumentasi dan berkas pengumpulan](#dokumentasi-dan-berkas-pengumpulan)
+16. [Batasan sistem](#batasan-sistem)
 
 ## Tentang LocalLoop
 
@@ -66,7 +67,7 @@ Fitur backend yang tersedia antara lain:
 - Katalog mitra hanya-baca yang dilindungi `X-API-Key`.
 - Koordinat kegiatan opsional dan layanan integrasi konteks lingkungan AERIVA yang diuji menggunakan *mock*.
 
-**Antarmuka mobile Expo belum tersedia pada repositori ini.** Petunjuk penggunaan saat ini berfokus pada API dan Swagger UI; cara memakai aplikasi melalui layar akan dilengkapi setelah aplikasi benar-benar dapat dijalankan.
+**Antarmuka mobile Expo telah memiliki layar Login, Register, dan tampilan awal berbasis data API untuk kedua peran.** Alur fitur peserta dan penyelenggara lainnya masih akan diintegrasikan dengan desain final Figma.
 
 ## Arsitektur sistem
 
@@ -122,7 +123,7 @@ Layanan integrasi LocalLoop       <- di luar STB
 CourtSlot API                     <- integrasi setelah kontrak dikonfirmasi
 ```
 
-Konfigurasi Docker Compose, gateway Nginx, penyimpanan SQLite persisten, dan kontainer Cloudflare Tunnel tersedia di `infra/` tetapi **belum dinyatakan telah diterapkan atau diuji di STB**. Expo dan integrasi CourtSlot belum tersedia. Layanan integrasi AERIVA tetap dijalankan **di luar STB**. Kontainer LocalLoop menggunakan jaringan dan volume tersendiri tanpa membuka port host saat deployment publik.
+Konfigurasi Docker Compose, gateway Nginx, penyimpanan SQLite persisten, dan kontainer Cloudflare Tunnel tersedia di `infra/` tetapi **belum dinyatakan telah diterapkan atau diuji di STB**. Layar Expo selain autentikasi dan tampilan awal, serta integrasi CourtSlot, belum tersedia. Layanan integrasi AERIVA tetap dijalankan **di luar STB**. Kontainer LocalLoop menggunakan jaringan dan volume tersendiri tanpa membuka port host saat deployment publik.
 
 ## Struktur repositori
 
@@ -138,6 +139,10 @@ LocalLoop/
 │   ├── app/cli/                # Utilitas migrasi dan pembuatan akun
 │   └── tests/                  # Pengujian backend
 ├── infra/                      # Konfigurasi Docker, Nginx, Tunnel, pencadangan
+├── frontend/                    # Aplikasi Expo Router (autentikasi dan tampilan awal)
+│   ├── app/                     # Rute layar React Native
+│   ├── src/                     # Klien API, sesi aman, komponen UI
+│   └── tests/                   # Uji kontrak dan klien HTTP
 ├── integration/
 │   ├── localloop_context/      # Adapter HTTP AERIVA dan endpoint konteks
 │   ├── tests/                  # Pengujian dengan mock jaringan
@@ -150,11 +155,11 @@ LocalLoop/
 └── README.md
 ```
 
-Folder aplikasi mobile belum tersedia. Folder `infra/` berisi konfigurasi kontainer, bukan bukti bahwa deployment publik sudah berfungsi.
+Folder `frontend/` memuat fondasi aplikasi mobile; folder `infra/` berisi konfigurasi kontainer, bukan bukti bahwa deployment publik sudah berfungsi.
 
 ## Persyaratan dan instalasi
 
-- Python **3.11 atau lebih baru**, `pip`, dan Git.
+- Python **3.11 atau lebih baru**, `pip`, dan Git; Node.js **22.13 atau lebih baru** untuk aplikasi Expo.
 - PowerShell untuk perintah Windows berikut; pengguna Linux/macOS dapat menggunakan perintah Python dan aktivasi *virtual environment* yang setara.
 - Port lokal `8765` untuk API inti dan `8780` untuk layanan integrasi, bila kedua layanan dijalankan.
 - Docker **tidak diperlukan** untuk pengembangan Python langsung; untuk pengujian kontainer, diperlukan Docker Engine/Desktop dan plugin Compose.
@@ -177,6 +182,33 @@ Copy-Item .env.example .env
 ```
 
 Repositori dapat bersifat privat; pengguna yang ingin melakukan `git clone` memerlukan izin akses GitHub. Jika `.env` sudah ada, **jangan** menjalankan `Copy-Item` yang menimpanya.
+
+## Aplikasi mobile (Expo)
+
+Aplikasi Android/iOS menggunakan **Expo SDK 58, React Native, TypeScript, dan Expo Router**. Desain autentikasi mengikuti halaman *LocalLoop — Final Screens* (A01 Login dan A02 Register) serta komponen pada *LocalLoop — Components*. Pemilihan jenis akun hanya muncul saat registrasi; login menggunakan email dan kata sandi, lalu peran `participant` atau `organizer` diperoleh dari `GET /api/users/me`. Satu akun tidak dapat berganti peran.
+
+**Instalasi dan pengujian lokal** (Node.js 22.13 atau lebih baru):
+
+```powershell
+cd frontend
+npm install
+Copy-Item .env.example .env
+# Edit .env dan sesuaikan EXPO_PUBLIC_API_URL dengan alamat API yang benar.
+npm run typecheck
+npm test
+npx expo install --check
+npm start
+```
+
+Contoh alamat API yang sesuai dengan perangkat pengujian:
+
+- Emulator Android: `EXPO_PUBLIC_API_URL=http://10.0.2.2:8765` jika layanan API berada pada laptop yang menjalankan emulator.
+- Ponsel fisik pada Wi-Fi yang sama: `EXPO_PUBLIC_API_URL=http://<IP-LAN-LAPTOP>:8765`, dengan Uvicorn mendengarkan alamat LAN dan firewall hanya mengizinkan jaringan terpercaya. Konfigurasi Docker lokal saat ini mengikat `127.0.0.1`, sehingga **tidak dapat** diakses dari ponsel lain tanpa konfigurasi jaringan tambahan.
+- Setelah layanan HTTPS dapat diakses: `EXPO_PUBLIC_API_URL=https://localloop.stei.fun`. Alamat ini merupakan target, bukan jaminan server sudah aktif.
+
+Variabel `EXPO_PUBLIC_*` dapat dibaca dari paket aplikasi. **Jangan pernah** menaruh `LOCALLOOP_JWT_SECRET`, kunci API mitra, token Cloudflare, atau kredensial produksi di direktori frontend. Aplikasi menyimpan JWT sesi pengguna dengan `expo-secure-store`, mengambil profil yang masih aktif dari server, serta menolak akses ke halaman peran lain. JWT memiliki masa berlaku satu jam dan tidak memiliki mekanisme *refresh token*.
+
+Layar peserta dan penyelenggara saat ini menampilkan data API dasar sebagai tempat integrasi tampilan Figma yang belum final: katalog kegiatan terpublikasi pada `/api/events`, serta ringkasan dan acara milik penyelenggara pada `/api/organizer/dashboard` dan `/api/organizer/events`. Alur registrasi kegiatan, pelaporan, navigasi tab, dan integrasi mitra pada aplikasi masih perlu dilengkapi. Keberhasilan uji unit tidak menggantikan uji UI pada perangkat atau emulator.
 
 ## Konfigurasi dan keamanan kredensial
 
@@ -527,7 +559,7 @@ Ketentuan penugasan juga meminta penggunaan API dari sedikitnya dua kelompok lai
 
 ## Batasan sistem
 
-- Expo/mobile UI, berkas APK, dan akun demo aplikasi belum tersedia.
+- Aplikasi Expo sudah mempunyai login, registrasi, dan tampilan awal peserta/penyelenggara; layar lain, berkas APK, dan akun demo siap-pakai belum tersedia.
 - File Docker Compose, Nginx, dan konfigurasi Tunnel telah disiapkan, tetapi deployment di STB, URL produksi yang dapat diakses, serta entri Registry belum terverifikasi.
 - API AERIVA belum diuji *end-to-end* dengan kredensial dan data nyata; CourtSlot belum memiliki adapter.
 - Layanan konteks pada port `8780` belum memiliki autentikasi untuk konsumen; gunakan secara lokal sampai aksesnya dilindungi.
