@@ -25,7 +25,11 @@ class EventFull(RegistrationError):
 
 
 def register_participant(
-    sessions: sessionmaker[Session], event_id: int, participant_id: str
+    sessions: sessionmaker[Session],
+    event_id: int,
+    participant_id: str,
+    *,
+    join_waitlist: bool = False,
 ) -> int:
     if not participant_id.strip():
         raise ValueError("participant_id cannot be empty")
@@ -62,13 +66,32 @@ def register_participant(
                     Registration.status == RegistrationStatus.CONFIRMED.value,
                 )
             )
-            if confirmed_count >= event.capacity:
-                raise EventFull("Event has no remaining capacity")
+            waiting_participant_id = (
+                session.scalar(
+                    select(Registration.id)
+                    .where(
+                        Registration.event_id == event_id,
+                        Registration.status == RegistrationStatus.WAITLISTED.value,
+                    )
+                    .limit(1)
+                )
+                if event.waitlist_enabled
+                else None
+            )
+            direct_seat_available = (
+                confirmed_count < event.capacity and waiting_participant_id is None
+            )
+            if direct_seat_available:
+                status = RegistrationStatus.CONFIRMED.value
+            elif event.waitlist_enabled and join_waitlist:
+                status = RegistrationStatus.WAITLISTED.value
+            else:
+                raise EventFull("Event has no directly available seats")
 
             registration = Registration(
                 event_id=event_id,
                 participant_id=participant_id,
-                status=RegistrationStatus.CONFIRMED.value,
+                status=status,
             )
             session.add(registration)
             session.flush()
