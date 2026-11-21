@@ -73,3 +73,48 @@ def register_participant(
             session.add(registration)
             session.flush()
             return registration.id
+
+
+class RegistrationNotFound(RegistrationError):
+    pass
+
+
+def cancel_registration(
+    sessions: sessionmaker[Session], event_id: int, participant_id: str
+) -> bool:
+    if not participant_id.strip():
+        raise ValueError("participant_id cannot be empty")
+
+    with sessions() as session:
+        with session.begin():
+            session.connection().exec_driver_sql("BEGIN IMMEDIATE")
+
+            if session.get(Event, event_id) is None:
+                raise EventNotFound("Event does not exist")
+
+            registration = session.scalar(
+                select(Registration).where(
+                    Registration.event_id == event_id,
+                    Registration.participant_id == participant_id,
+                    Registration.status.in_(
+                        (
+                            RegistrationStatus.CONFIRMED.value,
+                            RegistrationStatus.WAITLISTED.value,
+                        )
+                    ),
+                )
+            )
+            if registration is None:
+                cancelled_id = session.scalar(
+                    select(Registration.id).where(
+                        Registration.event_id == event_id,
+                        Registration.participant_id == participant_id,
+                        Registration.status == RegistrationStatus.CANCELLED.value,
+                    ).limit(1)
+                )
+                if cancelled_id is None:
+                    raise RegistrationNotFound("Participant has no registration")
+                return False
+
+            registration.status = RegistrationStatus.CANCELLED.value
+            return True
