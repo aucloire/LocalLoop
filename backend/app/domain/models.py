@@ -33,6 +33,7 @@ class Event(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     title: Mapped[str] = mapped_column(String(200))
+    organizer_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     capacity: Mapped[int] = mapped_column(Integer)
     waitlist_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     status: Mapped[str] = mapped_column(String(16), default=EventStatus.DRAFT.value)
@@ -124,3 +125,18 @@ class Reconfirmation(Base):
     registration_id: Mapped[int] = mapped_column(ForeignKey("registrations.id"))
     intent: Mapped[str] = mapped_column(String(16), nullable=False)
     responded_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class AttendanceRecord(Base):
+    __tablename__ = "attendance_records"
+    __table_args__ = (
+        UniqueConstraint("event_id", "participant_id", name="uq_attendance_event_participant"),
+        UniqueConstraint("registration_id", name="uq_attendance_registration"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id"), nullable=False)
+    registration_id: Mapped[int] = mapped_column(ForeignKey("registrations.id"), nullable=False)
+    participant_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    checked_in_by: Mapped[str] = mapped_column(String(64), nullable=False)
+    checked_in_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
