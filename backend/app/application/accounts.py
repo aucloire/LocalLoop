@@ -38,9 +38,10 @@ def normalize_email(email: str) -> str:
 def register_account(
     sessions: sessionmaker[Session], email: str, password: str,
     role: UserRole | str = UserRole.PARTICIPANT,
+    full_name: str | None = None,
 ) -> User:
     """Create exactly one user role selected at signup, never a role upgrade."""
-    return _create_account(sessions, email, password, UserRole(role))
+    return _create_account(sessions, email, password, UserRole(role), full_name=full_name)
 
 
 def provision_organizer(
@@ -50,9 +51,14 @@ def provision_organizer(
 
 
 def _create_account(
-    sessions: sessionmaker[Session], email: str, password: str, role: UserRole
+    sessions: sessionmaker[Session], email: str, password: str, role: UserRole,
+    full_name: str | None = None,
 ) -> User:
     normalized_email = normalize_email(email)
+    if full_name is not None:
+        full_name = full_name.strip()
+        if not 1 <= len(full_name) <= 120:
+            raise ValueError("Full name must contain 1 to 120 characters")
     if not 12 <= len(password) <= 128:
         raise ValueError('Password must contain between 12 and 128 characters')
     password_hash = PASSWORD_HASHER.hash(password)
@@ -64,6 +70,7 @@ def _create_account(
         account = User(
             id=str(uuid4()),
             email=normalized_email,
+            full_name=full_name,
             password_hash=password_hash,
             role=role.value,
         )

@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr, field_validator
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.events import get_sessions
@@ -138,6 +138,16 @@ class RegistrationRequest(BaseModel):
     password: SecretStr = Field(min_length=12, max_length=128)
     # Existing clients default to participant; the new signup UI must show a role choice.
     role: Literal["participant", "organizer"] = "participant"
+    full_name: str | None = Field(default=None, max_length=120)
+
+    @field_validator("full_name")
+    @classmethod
+    def validate_name(cls, value: str | None) -> str | None:
+        if value is not None:
+            value = value.strip()
+            if not value:
+                raise ValueError("Full name must not be blank")
+        return value
 
 
 class LoginRequest(BaseModel):
@@ -178,7 +188,10 @@ def register_new_account(
         )],
     )
     try:
-        account = register_account(sessions, body.email, body.password.get_secret_value(), body.role)
+        account = register_account(
+            sessions, body.email, body.password.get_secret_value(), body.role,
+            full_name=body.full_name,
+        )
     except AccountAlreadyExists as exc:
         raise AuthError(409, "ACCOUNT_EXISTS", "Account already exists") from exc
     return AccountResponse(id=account.id, email=account.email, role=account.role)
