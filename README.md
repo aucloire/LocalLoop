@@ -30,7 +30,7 @@ Only the core API and supporting infrastructure will run on the team's Armbian S
 
 ## Backend development
 
-The FastAPI backend exposes `GET /api/health`, `GET /api/events`, `GET /api/events/{event_id}`, `GET /api/auth/me`, `POST /api/auth/register`, and `POST /api/auth/login`.
+The FastAPI backend exposes `GET /api/health`, `GET /api/events`, `GET /api/events/{event_id}`, `GET /api/auth/me`, `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/events/{event_id}/registrations`, and `DELETE /api/events/{event_id}/registrations/me`.
 After installing the backend's development dependencies in a virtual environment, run tests from the repository root with `python -m pytest backend/tests`.
 
 For local API development, run `python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8765 --reload --reload-dir backend`.
@@ -69,17 +69,35 @@ server-only `LOCALLOOP_JWT_SECRET` described above; never embed it in Expo.
 
 Rate limiting, email verification, password reset, and token revocation are not
 yet implemented. Protect public login and registration with appropriate rate
-limits before deploying to the internet. The existing JWT verification layer is
-stateless; account-backed authorization checks for future write routes will
-be developed separately.
+limits before deploying to the internet. The base JWT verification layer is stateless; participant registration and
+cancellation now require matching live account records. Other write routes
+will use the same account-backed authorization boundary.
 
 Organizer-only route dependencies are available for future authenticated
 write endpoints, which remain unavailable until fully wired.
 
+## Participant registration HTTP API
+
+Authenticated participant accounts can register for published events with
+`POST /api/events/{event_id}/registrations` using a JSON body such as
+`{"join_waitlist": true}`. Omit the flag or set it to false to request a
+confirmed seat only. The response contains the registration ID, event ID,
+and `confirmed` or `waitlisted` status.
+
+`DELETE /api/events/{event_id}/registrations/me` cancels the authenticated
+participant's active registration. Repeated cancellation returns 204 if a
+previous cancelled registration exists. Both routes derive the user ID from
+a verified JWT and check its matching account and role in the database;
+clients cannot specify another participant's identity.
+
+Other participation write routes remain planned.
+
 ## API contract
 
 The draft HTTP API contract is in [`docs/api/openapi.yaml`](docs/api/openapi.yaml).
-The health, event discovery, and account authentication operations are implemented; participation and organizer-write operations remain planned.
+Health, event discovery, account authentication, and participant registration
+and cancellation operations are implemented. Other participation and
+organizer-write HTTP operations remain planned.
 
 ## Status
 

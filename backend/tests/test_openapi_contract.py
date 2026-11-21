@@ -38,6 +38,8 @@ def test_contract_defines_health_and_participation_operations() -> None:
             "/api/auth/me",
             "/api/events",
             "/api/events/{event_id}",
+            "/api/events/{event_id}/registrations",
+            "/api/events/{event_id}/registrations/me",
         }
         status = "implemented" if path in implemented_paths else "planned"
         assert operation["x-implementation-status"] == status
@@ -62,6 +64,11 @@ def test_auth_boundaries_are_documented() -> None:
     assert "security" not in paths["/api/auth/register"]["post"]
     assert "security" not in paths["/api/auth/login"]["post"]
     assert paths["/api/auth/me"]["get"]["security"] == [{"bearerAuth": []}]
+    for path, method in (
+        ("/api/events/{event_id}/registrations", "post"),
+        ("/api/events/{event_id}/registrations/me", "delete"),
+    ):
+        assert paths[path][method]["security"] == [{"bearerAuth": []}]
     assert paths["/api/public/events"]["get"]["security"] == [
         {"partnerApiKey": []}
     ]

@@ -6,7 +6,8 @@ info:
     Initial contract for event discovery and the participation lifecycle.
     GET /api/health, GET /api/events, GET /api/events/{event_id}, and
     GET /api/auth/me, POST /api/auth/register, and POST /api/auth/login
-    are implemented. Other operations remain planned until delivered.
+    are implemented, along with participant registration and cancellation.
+    The remaining participation operations are planned.
     Organizer draft creation and publication exist as internal services;
     their HTTP routes remain unavailable.
     Participant self-registration creates accounts with Argon2id password
@@ -198,11 +199,13 @@ paths:
     post:
       tags: [Participation]
       operationId: create_registration
-      x-implementation-status: planned
+      x-implementation-status: implemented
       summary: Register for an event or join its waitlist
       description: |
-        The authenticated participant is derived from the access token.
-        Joining the waitlist requires explicit opt-in and an enabled waitlist.
+        The authenticated participant is derived from the signed access token
+        and must match an existing participant account. No participant ID is
+        accepted in the request body. Joining the waitlist requires explicit
+        opt-in and an enabled waitlist.
         A pending offer reserves capacity and prevents overbooking.
       security:
         - bearerAuth: []
@@ -221,6 +224,8 @@ paths:
                 $ref: '#/components/schemas/RegistrationResult'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -231,7 +236,7 @@ paths:
     delete:
       tags: [Participation]
       operationId: cancel_my_registration
-      x-implementation-status: planned
+      x-implementation-status: implemented
       summary: Cancel the authenticated participant's registration
       description: |
         Cancellation frees a confirmed seat and preserves history.
@@ -243,6 +248,8 @@ paths:
           description: Registration cancelled or already cancelled
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
   /api/events/{event_id}/reconfirmation/me:
@@ -524,6 +531,7 @@ components:
             $ref: '#/components/schemas/EventSummary'
     RegistrationRequest:
       type: object
+      additionalProperties: false
       properties:
         join_waitlist:
           type: boolean
