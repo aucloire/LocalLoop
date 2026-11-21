@@ -30,13 +30,17 @@ Only the core API and supporting infrastructure will run on the team's Armbian S
 
 ## Backend development
 
-The FastAPI backend currently exposes `GET /api/health` and includes an automated test.
-From the repository root, run the test with `python -m pytest backend/tests` after installing the backend's development dependencies in a virtual environment.
+The FastAPI backend exposes `GET /api/health`, `GET /api/events`, and `GET /api/events/{event_id}`.
+After installing the backend's development dependencies in a virtual environment, run tests from the repository root with `python -m pytest backend/tests`.
+
+For local API development, run `python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8765 --reload --reload-dir backend`.
+The SQLite database defaults to `backend/data/localloop.sqlite3`. Set `LOCALLOOP_DATABASE_PATH` to override its location.
+Startup creates missing tables for a fresh database; it does not migrate existing tables. The catalog is empty until event data is added.
 
 ## API contract
 
 The draft HTTP API contract is in [`docs/api/openapi.yaml`](docs/api/openapi.yaml).
-Only `GET /api/health` is implemented; other operations are planned.
+The health and event discovery GET operations are implemented; other operations are planned.
 
 ## Status
 

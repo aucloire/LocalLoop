@@ -1,6 +1,30 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from os import getenv
+from pathlib import Path
+
 from fastapi import FastAPI
 
-app = FastAPI(title="LocalLoop API")
+from app.api.events import router as events_router
+from app.domain.models import Base
+from app.infrastructure.database import create_session_factory, create_sqlite_engine
+
+
+@asynccontextmanager
+async def lifespan(api: FastAPI) -> AsyncIterator[None]:
+    default_path = Path(__file__).resolve().parents[1] / "data" / "localloop.sqlite3"
+    database_path = Path(getenv("LOCALLOOP_DATABASE_PATH", str(default_path)))
+    engine = create_sqlite_engine(database_path)
+    try:
+        Base.metadata.create_all(engine)
+        api.state.sessions = create_session_factory(engine)
+        yield
+    finally:
+        engine.dispose()
+
+
+app = FastAPI(title="LocalLoop API", lifespan=lifespan)
+app.include_router(events_router)
 
 
 @app.get("/api/health", tags=["health"])
