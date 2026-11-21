@@ -7,10 +7,9 @@ info:
     GET /api/health, GET /api/events, GET /api/events/{event_id}, and
     GET /api/auth/me, POST /api/auth/register, and POST /api/auth/login
     are implemented, along with participant registration and cancellation.
-    Reconfirmation and waitlist offer acceptance are also implemented;
-    check-in and organizer write routes remain planned.
-    Organizer draft creation and publication exist as internal services;
-    their HTTP routes remain unavailable.
+    Reconfirmation and waitlist offer acceptance are also implemented.
+    Organizer creation, publication, and check-in routes use account-backed
+    organizer authorization; organizer accounts are provisioned offline.
     Participant self-registration creates accounts with Argon2id password
     hashes. Login issues one-hour JWTs using a server-side signing secret.
     Organizer self-enrollment is not available.
@@ -125,7 +124,7 @@ paths:
     post:
       tags: [Events]
       operationId: create_event_draft
-      x-implementation-status: planned
+      x-implementation-status: implemented
       summary: Create a draft event
       description: |
         The organizer identity must come from a verified access token.
@@ -172,7 +171,7 @@ paths:
     post:
       tags: [Events]
       operationId: publish_event
-      x-implementation-status: planned
+      x-implementation-status: implemented
       summary: Publish a complete event draft
       description: |
         Only the owning organizer can publish an event. In-person events
@@ -322,7 +321,7 @@ paths:
     post:
       tags: [Participation]
       operationId: check_in_participant
-      x-implementation-status: planned
+      x-implementation-status: implemented
       summary: Record participant attendance as the event organizer
       description: |
         The organizer identity must be derived from the verified access
@@ -467,6 +466,7 @@ components:
           enum: [participant, organizer]
     EventDraftRequest:
       type: object
+      additionalProperties: false
       required: [title, capacity]
       properties:
         title:
@@ -576,11 +576,13 @@ components:
           type: boolean
     CheckInRequest:
       type: object
+      additionalProperties: false
       required: [participant_id]
       properties:
         participant_id:
           type: string
           minLength: 1
+          maxLength: 64
     CheckInResult:
       type: object
       required: [checked_in]

@@ -38,6 +38,18 @@ def normalize_email(email: str) -> str:
 def register_account(
     sessions: sessionmaker[Session], email: str, password: str
 ) -> User:
+    return _create_account(sessions, email, password, UserRole.PARTICIPANT)
+
+
+def provision_organizer(
+    sessions: sessionmaker[Session], email: str, password: str
+) -> User:
+    return _create_account(sessions, email, password, UserRole.ORGANIZER)
+
+
+def _create_account(
+    sessions: sessionmaker[Session], email: str, password: str, role: UserRole
+) -> User:
     normalized_email = normalize_email(email)
     if not 12 <= len(password) <= 128:
         raise ValueError('Password must contain between 12 and 128 characters')
@@ -51,7 +63,7 @@ def register_account(
             id=str(uuid4()),
             email=normalized_email,
             password_hash=password_hash,
-            role=UserRole.PARTICIPANT.value,
+            role=role.value,
         )
         session.add(account)
         session.flush()

@@ -14,6 +14,7 @@ from app.application.accounts import (
     register_account,
 )
 
+from app.domain.models import User
 from app.infrastructure.auth import (
     AuthenticationFailure,
     AuthenticationUnavailable,
@@ -62,6 +63,19 @@ def get_current_principal(
 def require_organizer(
     principal: Annotated[Principal, Depends(get_current_principal)],
 ) -> Principal:
+    if principal.role != UserRole.ORGANIZER:
+        raise AuthError(403, "FORBIDDEN", "Organizer role is required")
+    return principal
+
+
+def require_organizer_account(
+    principal: Annotated[Principal, Depends(get_current_principal)],
+    sessions: Annotated[sessionmaker[Session], Depends(get_sessions)],
+) -> Principal:
+    with sessions() as session:
+        account = session.get(User, principal.user_id)
+        if account is None or account.role != principal.role.value:
+            raise AuthError(401, "UNAUTHORIZED", "Invalid or expired access token")
     if principal.role != UserRole.ORGANIZER:
         raise AuthError(403, "FORBIDDEN", "Organizer role is required")
     return principal

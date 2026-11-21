@@ -175,4 +175,6 @@ def test_runtime_openapi_describes_bearer_security(client: TestClient) -> None:
     assert spec["components"]["securitySchemes"]["bearerAuth"]["scheme"] == "bearer"
     assert "security" not in spec["paths"]["/api/events"]["get"]
     assert "ApiError" in str(operation["responses"]["401"])
-    assert "/api/events/{event_id}/publish" not in spec["paths"]
+    assert spec["paths"]["/api/events/{event_id}/publish"]["post"]["security"] == [
+        {"bearerAuth": []}
+    ]

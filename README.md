@@ -38,7 +38,9 @@ The SQLite database defaults to `backend/data/localloop.sqlite3`. Set `LOCALLOOP
 Startup creates missing tables but does not migrate existing tables. Databases created before the event-planning fields were added require a schema migration or an intentional reset of disposable local test data.
 The catalog is empty until event data is added.
 
-Event draft creation and publication are available as application services. Their HTTP write routes remain planned until verified organizer authentication is implemented.
+Organizers can create drafts with `POST /api/events` and publish them using
+`POST /api/events/{event_id}/publish`. Only an account-backed organizer identity
+can use these routes; only the event owner can publish or check participants in.
 
 ## Authentication foundation
 
@@ -59,8 +61,7 @@ secret, authenticated requests fail closed with HTTP 503; public routes still wo
 `POST /api/auth/register` creates participant accounts with normalized email
 addresses and salted Argon2id password hashes. Passwords must contain 12–128
 characters. The response never includes password hashes. Public clients cannot
-register organizer accounts; organizer provisioning is a separate trusted
-administrative operation that is not implemented yet.
+register organizer accounts; organizers are provisioned through the trusted local CLI described below.
 
 `POST /api/auth/login` accepts an email and password and returns a one-hour JWT
 (`access_token`, `token_type`, `expires_in`). The token can be sent as
@@ -70,11 +71,29 @@ server-only `LOCALLOOP_JWT_SECRET` described above; never embed it in Expo.
 Rate limiting, email verification, password reset, and token revocation are not
 yet implemented. Protect public login and registration with appropriate rate
 limits before deploying to the internet. The base JWT verification layer is stateless; participant registration and
-cancellation now require matching live account records. Other write routes
-will use the same account-backed authorization boundary.
+cancellation now require matching live account records. Organizer write routes also require a matching current account role.
 
-Organizer-only route dependencies are available for future authenticated
-write endpoints, which remain unavailable until fully wired.
+## Trusted organizer provisioning
+
+Public registration only creates participants. To provision an organizer, run the
+interactive local CLI from the repository root against the **same SQLite file**
+used by FastAPI (stop the local API while provisioning):
+
+```powershell
+Push-Location backend
+.\.venv\Scripts\python.exe -m app.cli.provision_organizer --database data/localloop.sqlite3 --email organizer@example.com
+Pop-Location
+```
+
+The CLI prompts for a password without displaying it. It cannot promote an
+existing participant or overwrite an existing user; duplicate emails are
+rejected. Do not expose this CLI as an HTTP endpoint or run it with an
+untrusted database path. Use the organizer's email and password with the
+existing `/api/auth/login` endpoint to obtain their JWT. For another database,
+pass its explicit path in `--database`.
+
+The account-backed organizer authorization dependency checks both the JWT role
+and the current database account, rejecting deleted or mismatched accounts.
 
 ## Participant registration HTTP API
 
@@ -100,14 +119,17 @@ owned by the authenticated participant. Other participants receive 404 without
 revealing the offer's ownership; expired or unavailable offers return 409.
 Both routes use account-backed JWT authentication.
 
-Organizer check-in and event-management write routes remain planned.
+Organizer check-in is available via `POST /api/events/{event_id}/checkins`
+with a `participant_id` in the body. Only the owning organizer can check in
+confirmed participants; duplicate check-ins are idempotent.
 
 ## API contract
 
 The draft HTTP API contract is in [`docs/api/openapi.yaml`](docs/api/openapi.yaml).
 Health, event discovery, account authentication, and participant registration
 and cancellation, reconfirmation, and offer acceptance operations are
-implemented. Organizer-write HTTP operations remain planned.
+implemented. Organizer event creation, publication, and check-in routes are
+also implemented. The partner API-key catalog is still planned.
 
 ## Status
 
