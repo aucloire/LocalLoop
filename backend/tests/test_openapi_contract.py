@@ -61,6 +61,14 @@ def test_auth_boundaries_are_documented() -> None:
     ]
 
 
+def test_event_management_endpoints_are_planned_and_authenticated() -> None:
+    paths = load_contract()["paths"]
+    for path in ("/api/events", "/api/events/{event_id}/publish"):
+        operation = paths[path]["post"]
+        assert operation["x-implementation-status"] == "planned"
+        assert operation["security"] == [{"bearerAuth": []}]
+
+
 def test_reconfirmation_intentions_match_the_domain() -> None:
     schema = load_contract()["components"]["schemas"]["ReconfirmationRequest"]
     assert schema["properties"]["intent"]["enum"] == [
