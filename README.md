@@ -240,3 +240,26 @@ check-in, and waitlist acceptance retain their existing service rules.
 use, then run `python -m app.cli.migrate --database <path>` from `backend/`.
 `--check` must report schema version 3 before restarting. No existing database
 is silently migrated on startup. Do not modify unrelated STB databases.
+
+## Partner catalog API (Aeriva and CourtSlot)
+
+`GET /api/public/events` and `GET /api/public/events/{event_id}` expose only
+published, non-cancelled event catalog data to named partner services. The
+endpoints require an `X-API-Key` HTTP header, **not** a participant/organizer JWT.
+They support the same search filters and event response fields as their
+`/api/events` equivalents; no user accounts, participant IDs, individual
+registrations, interest responses, or check-ins are returned. No database
+migration is necessary for this release.
+
+Set `LOCALLOOP_PARTNER_AERIVA_API_KEY` and
+`LOCALLOOP_PARTNER_COURTSLOT_API_KEY` to **different**, randomly generated
+secrets of at least 32 UTF-8 bytes. You can configure either team initially,
+but if both are configured they must be unique and strong. Missing or invalid
+request credentials return HTTP 401; missing/invalid server-side key
+configuration returns 503. Keys must never be committed to Git, put in a
+mobile app, sent in query parameters, or shared between teams. Rotate the
+team's server key to revoke its access. HTTPS is required before distributing
+keys to external teams.
+
+See [`docs/integrations/partner-catalog.md`](docs/integrations/partner-catalog.md)
+for the integration contract and Windows development examples.

@@ -118,10 +118,16 @@ def test_invalid_event_id_is_rejected(
 
 def test_catalog_does_not_expose_partner_route_without_auth(
     catalog: tuple[TestClient, sessionmaker[Session]],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     client, _ = catalog
 
-    assert client.get("/api/public/events").status_code == 404
+    # An unconfigured partner API fails closed; configured access requires a key.
+    assert client.get("/api/public/events").status_code == 503
+    monkeypatch.setenv(
+        "LOCALLOOP_PARTNER_AERIVA_API_KEY", "test-key-for-aeriva-with-more-than-32-bytes",
+    )
+    assert client.get("/api/public/events").status_code == 401
 
 
 def test_catalog_routes_appear_in_fastapi_openapi(

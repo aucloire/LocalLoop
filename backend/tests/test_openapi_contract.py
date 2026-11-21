@@ -29,6 +29,7 @@ def test_contract_defines_health_and_participation_operations() -> None:
         "/api/waitlist-offers/{offer_id}/accept": "post",
         "/api/events/{event_id}/checkins": "post",
         "/api/public/events": "get",
+        "/api/public/events/{event_id}": "get",
     }
     for path, method in expected.items():
         assert method in contract["paths"][path]
@@ -48,6 +49,8 @@ def test_contract_defines_health_and_participation_operations() -> None:
             "/api/waitlist-offers/{offer_id}/accept",
             "/api/events/{event_id}/checkins",
             "/api/events/{event_id}/publish",
+            "/api/public/events",
+            "/api/public/events/{event_id}",
         }
         status = "implemented" if path in implemented_paths else "planned"
         assert operation["x-implementation-status"] == status
@@ -95,9 +98,8 @@ def test_auth_boundaries_are_documented() -> None:
         ("/api/waitlist-offers/{offer_id}/accept", "post"),
     ):
         assert paths[path][method]["security"] == [{"bearerAuth": []}]
-    assert paths["/api/public/events"]["get"]["security"] == [
-        {"partnerApiKey": []}
-    ]
+    for path in ("/api/public/events", "/api/public/events/{event_id}"):
+        assert paths[path]["get"]["security"] == [{"partnerApiKey": []}]
     assert paths["/api/events/{event_id}/checkins"]["post"]["security"] == [
         {"bearerAuth": []}
     ]
