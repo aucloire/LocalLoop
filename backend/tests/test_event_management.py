@@ -221,5 +221,5 @@ def test_public_catalog_shows_event_only_after_publication(
         assert publish_event(app.state.sessions, event_id, "organizer-a")
         assert client.get(f"/api/events/{event_id}").status_code == 200
         assert client.get("/api/events").json()["items"][0]["id"] == event_id
-        assert client.post("/api/events", json={}).status_code == 405
-        assert client.post(f"/api/events/{event_id}/publish").status_code == 404
+        assert client.post("/api/events", json={}).status_code == 401
+        assert client.post(f"/api/events/{event_id}/publish").status_code == 401

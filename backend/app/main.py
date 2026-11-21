@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from app.api.auth import AuthError, auth_error_handler, router as auth_router
 
 from app.api.events import router as events_router
+from app.api.organizer import router as organizer_router
 from app.api.participation import router as participation_router
 from app.domain.models import Base
 from app.infrastructure.database import create_session_factory, create_sqlite_engine
@@ -28,6 +29,7 @@ async def lifespan(api: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="LocalLoop API", lifespan=lifespan)
 app.include_router(events_router)
+app.include_router(organizer_router)
 app.include_router(auth_router)
 app.include_router(participation_router)
 app.add_exception_handler(AuthError, auth_error_handler)
