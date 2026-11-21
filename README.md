@@ -90,14 +90,24 @@ previous cancelled registration exists. Both routes derive the user ID from
 a verified JWT and check its matching account and role in the database;
 clients cannot specify another participant's identity.
 
-Other participation write routes remain planned.
+`PATCH /api/events/{event_id}/reconfirmation/me` records the confirmed
+participant's attendance intention (`attending`, `not_attending`, or `unsure`).
+It never cancels the registration, including for `not_attending` and unanswered
+responses. Repeated identical responses are idempotent.
+
+`POST /api/waitlist-offers/{offer_id}/accept` accepts an unexpired seat offer
+owned by the authenticated participant. Other participants receive 404 without
+revealing the offer's ownership; expired or unavailable offers return 409.
+Both routes use account-backed JWT authentication.
+
+Organizer check-in and event-management write routes remain planned.
 
 ## API contract
 
 The draft HTTP API contract is in [`docs/api/openapi.yaml`](docs/api/openapi.yaml).
 Health, event discovery, account authentication, and participant registration
-and cancellation operations are implemented. Other participation and
-organizer-write HTTP operations remain planned.
+and cancellation, reconfirmation, and offer acceptance operations are
+implemented. Organizer-write HTTP operations remain planned.
 
 ## Status
 
