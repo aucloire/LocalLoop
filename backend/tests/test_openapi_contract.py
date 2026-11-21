@@ -29,6 +29,14 @@ def test_contract_defines_health_and_participation_operations() -> None:
         "/api/waitlist-offers/{offer_id}/accept": "post",
         "/api/events/{event_id}/checkins": "post",
         "/api/public/events": "get",
+        "/api/users/me": "get",
+        "/api/registrations/me": "get",
+        "/api/registrations/me/{registration_id}": "get",
+        "/api/organizer/events": "get",
+        "/api/organizer/events/{event_id}": "get",
+        "/api/organizer/dashboard": "get",
+        "/api/events/{event_id}/participants": "get",
+        "/api/events/{event_id}/participation-summary": "get",
         "/api/public/events/{event_id}": "get",
     }
     for path, method in expected.items():
@@ -49,6 +57,9 @@ def test_contract_defines_health_and_participation_operations() -> None:
             "/api/waitlist-offers/{offer_id}/accept",
             "/api/events/{event_id}/checkins",
             "/api/events/{event_id}/publish",
+            "/api/users/me", "/api/registrations/me", "/api/registrations/me/{registration_id}",
+            "/api/organizer/events", "/api/organizer/events/{event_id}", "/api/organizer/dashboard", "/api/events/{event_id}/participants",
+            "/api/events/{event_id}/participation-summary",
             "/api/public/events",
             "/api/public/events/{event_id}",
         }

@@ -293,7 +293,7 @@ def test_explicit_migration_upgrades_version_one_database_without_data_loss(tmp_
         assert migrate_database(engine) is False
         check_database_ready(engine)
         with engine.connect() as conn:
-            assert conn.exec_driver_sql("SELECT version FROM schema_migrations ORDER BY version").fetchall() == [(1,), (2,), (3,)]
+            assert conn.exec_driver_sql("SELECT version FROM schema_migrations ORDER BY version").fetchall() == [(1,), (2,), (3,), (4,)]
             assert conn.exec_driver_sql("SELECT title FROM events WHERE id=7").scalar_one() == "Keep this event"
             assert "auth_rate_limits" in set(Base.metadata.tables)
         with create_session_factory(engine)() as session:

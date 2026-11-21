@@ -73,7 +73,7 @@ def test_fresh_database_initializes_and_records_version(database: Path) -> None:
         assert set(Base.metadata.tables).issubset(set(inspect(engine).get_table_names()))
         with engine.connect() as conn:
             rows = conn.exec_driver_sql("SELECT version FROM schema_migrations").fetchall()
-        assert rows == [(1,), (2,), (CURRENT_SCHEMA_VERSION,)]
+        assert rows == [(1,), (2,), (3,), (CURRENT_SCHEMA_VERSION,)]
         assert migrate_database(engine) is False
     finally:
         engine.dispose()
@@ -249,7 +249,7 @@ def test_cli_migrates_and_can_check_database(
 
     monkeypatch.setattr("sys.argv", ["migrate", "--database", str(database)])
     assert migrate_cli() == 0
-    assert "Upgraded: schema version 3" in capsys.readouterr().out
+    assert "Upgraded: schema version 4" in capsys.readouterr().out
     monkeypatch.setattr("sys.argv", ["migrate", "--database", str(database), "--check"])
     assert migrate_cli() == 0
     assert "ready" in capsys.readouterr().out
@@ -277,7 +277,8 @@ def test_existing_v2_event_data_upgrades_to_v3_without_loss(database: Path) -> N
                 "(42, 'Preserve existing workshop', 12, 'published', "
                 "'in_person', 1, 'Original Hall')"
             )
-            conn.exec_driver_sql("DELETE FROM schema_migrations WHERE version = 3")
+            conn.exec_driver_sql("DELETE FROM schema_migrations WHERE version >= 3")
+            conn.exec_driver_sql("ALTER TABLE users DROP COLUMN full_name")
             for column in (
                 "category", "description", "registration_opens_at",
                 "registration_closes_at", "cancellation_reason",
@@ -295,7 +296,36 @@ def test_existing_v2_event_data_upgrades_to_v3_without_loss(database: Path) -> N
             assert tuple(event) == ("Preserve existing workshop", 12, "Original Hall", None)
             assert conn.exec_driver_sql(
                 "SELECT version FROM schema_migrations ORDER BY version"
-            ).fetchall() == [(1,), (2,), (3,)]
+            ).fetchall() == [(1,), (2,), (3,), (4,)]
+        assert migrate_database(engine) is False
+    finally:
+        engine.dispose()
+
+
+def test_existing_v3_user_records_upgrade_to_v4_without_reset(database: Path) -> None:
+    engine = create_sqlite_engine(database)
+    try:
+        migrate_database(engine)
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                "INSERT INTO users (id, email, password_hash, role) "
+                "VALUES ('legacy-1', 'legacy@example.com', 'argon2hash', 'participant')"
+            )
+            # Reproduce the pre-Batch-B schema of a non-disposable database.
+            conn.exec_driver_sql("DELETE FROM schema_migrations WHERE version = 4")
+            conn.exec_driver_sql("ALTER TABLE users DROP COLUMN full_name")
+        with pytest.raises(MigrationRequired):
+            check_database_ready(engine)
+        assert migrate_database(engine) is True
+        check_database_ready(engine)
+        with engine.connect() as conn:
+            row = conn.exec_driver_sql(
+                "SELECT id, email, role, full_name FROM users WHERE id='legacy-1'"
+            ).one()
+            assert tuple(row) == ("legacy-1", "legacy@example.com", "participant", None)
+            assert conn.exec_driver_sql(
+                "SELECT version FROM schema_migrations ORDER BY version"
+            ).fetchall() == [(1,), (2,), (3,), (4,)]
         assert migrate_database(engine) is False
     finally:
         engine.dispose()

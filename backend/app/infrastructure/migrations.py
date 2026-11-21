@@ -8,7 +8,7 @@ from sqlalchemy import Connection, Engine, inspect
 
 from app.domain.models import AuthRateLimit, Base
 
-CURRENT_SCHEMA_VERSION = 3
+CURRENT_SCHEMA_VERSION = 4
 RATE_LIMIT_TABLE = AuthRateLimit.__tablename__
 VERSION_TABLE = "schema_migrations"
 
@@ -79,6 +79,8 @@ def _verify_schema(connection: Connection, *, version: int = CURRENT_SCHEMA_VERS
         absent = {column.name for column in table.columns} - present
         if name == "events" and version < 3:
             absent -= EVENT_V3_ADDITIONS.keys()
+        if name == "users" and version < 4:
+            absent.discard("full_name")
         if absent:
             raise UnsupportedSchema(f"Missing columns in {name}: {', '.join(sorted(absent))}")
         existing_indexes = {index["name"] for index in inspector.get_indexes(name)}
@@ -112,7 +114,7 @@ def _upgrade_unversioned(connection: Connection, tables: set[str]) -> None:
 
     for name in tables & known_tables:
         expected = {column.name for column in Base.metadata.tables[name].columns}
-        allowed_missing = (set(LEGACY_EVENT_ADDITIONS) | set(EVENT_V3_ADDITIONS)) if name == "events" else set()
+        allowed_missing = (set(LEGACY_EVENT_ADDITIONS) | set(EVENT_V3_ADDITIONS)) if name == "events" else ({"full_name"} if name == "users" else set())
         missing = expected - _columns(connection, name) - allowed_missing
         if missing:
             raise UnsupportedSchema(
@@ -149,13 +151,13 @@ def migrate_database(engine: Engine) -> bool:
             connection.exec_driver_sql("BEGIN IMMEDIATE")
             tables = _tables(connection)
             versions = _applied_versions(connection, tables)
-            if versions == [1, 2, CURRENT_SCHEMA_VERSION]:
+            if versions == [1, 2, 3, CURRENT_SCHEMA_VERSION]:
                 _verify_schema(connection)
                 connection.commit()
                 return False
-            if versions not in ([], [1], [1, 2]):
+            if versions not in ([], [1], [1, 2], [1, 2, 3]):
                 raise UnsupportedSchema(
-                    f"Unsupported schema history {versions}; expected [], [1], [1, 2], or [1, 2, 3]"
+                    f"Unsupported schema history {versions}; expected [], [1], [1, 2], [1, 2, 3], or [1, 2, 3, 4]"
                 )
 
             if not versions:
@@ -181,15 +183,20 @@ def migrate_database(engine: Engine) -> bool:
                     "INSERT INTO schema_migrations (version) VALUES (2)"
                 )
 
-            # Version 3: richer event catalog and registration windows.
-            existing = _columns(connection, "events")
-            for column, definition in EVENT_V3_ADDITIONS.items():
-                if column not in existing:
-                    connection.exec_driver_sql(f"ALTER TABLE events ADD COLUMN {column} {definition}")
-            _verify_schema(connection, version=3)
-            connection.exec_driver_sql(
-                "INSERT INTO schema_migrations (version) VALUES (3)"
-            )
+            if 3 not in versions:
+                # Version 3: richer event catalog and registration windows.
+                existing = _columns(connection, "events")
+                for column, definition in EVENT_V3_ADDITIONS.items():
+                    if column not in existing:
+                        connection.exec_driver_sql(f"ALTER TABLE events ADD COLUMN {column} {definition}")
+                _verify_schema(connection, version=3)
+                connection.exec_driver_sql("INSERT INTO schema_migrations (version) VALUES (3)")
+
+            # Version 4: optional display name for participant/organizer profiles.
+            if "full_name" not in _columns(connection, "users"):
+                connection.exec_driver_sql("ALTER TABLE users ADD COLUMN full_name VARCHAR(120)")
+            _verify_schema(connection, version=4)
+            connection.exec_driver_sql("INSERT INTO schema_migrations (version) VALUES (4)")
             connection.commit()
             return True
         except Exception:
@@ -202,7 +209,7 @@ def check_database_ready(engine: Engine) -> None:
     with engine.connect() as connection:
         tables = _tables(connection)
         versions = _applied_versions(connection, tables)
-        if versions != [1, 2, CURRENT_SCHEMA_VERSION]:
+        if versions != [1, 2, 3, CURRENT_SCHEMA_VERSION]:
             raise MigrationRequired(
                 "Database needs an explicit migration. Stop the API, "
                 "back up the SQLite file, then run "

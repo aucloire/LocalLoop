@@ -542,6 +542,120 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/users/me:
+    get:
+      tags: [Profiles]
+      operationId: get_my_profile
+      x-implementation-status: implemented
+      summary: Retrieve the authenticated account profile, including optional display name
+      security: [{bearerAuth: []}]
+      responses:
+        '200': {description: Account profile, content: {application/json: {schema: {'$ref': '#/components/schemas/ProfileResponse'}}}}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+    patch:
+      tags: [Profiles]
+      operationId: update_my_profile
+      x-implementation-status: implemented
+      summary: Update a display name; cannot change account role or email
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {'$ref': '#/components/schemas/ProfileUpdateRequest'}
+      responses:
+        '200': {description: Updated account profile, content: {application/json: {schema: {'$ref': '#/components/schemas/ProfileResponse'}}}}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+  /api/registrations/me:
+    get:
+      tags: [Read Models]
+      operationId: list_my_registrations
+      x-implementation-status: implemented
+      summary: Registration history for the current participant, including cancelled records
+      security: [{bearerAuth: []}]
+      responses:
+        '200': {description: Registration history, content: {application/json: {schema: {'$ref': '#/components/schemas/MyRegistrationsResponse'}}}}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '403': {'$ref': '#/components/responses/Forbidden'}
+  /api/registrations/me/{registration_id}:
+    get:
+      tags: [Read Models]
+      operationId: get_my_registration
+      x-implementation-status: implemented
+      summary: Get one registration belonging to the current participant
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: registration_id
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1}
+      responses:
+        '200': {description: Registration detail, content: {application/json: {schema: {'$ref': '#/components/schemas/MyRegistration'}}}}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '403': {'$ref': '#/components/responses/Forbidden'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+  /api/organizer/events:
+    get:
+      tags: [Read Models]
+      operationId: list_organizer_events
+      x-implementation-status: implemented
+      summary: List own events, including drafts and cancelled events
+      security: [{bearerAuth: []}]
+      responses:
+        '200': {description: Own events, content: {application/json: {schema: {'$ref': '#/components/schemas/OrganizerEventsResponse'}}}}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '403': {'$ref': '#/components/responses/Forbidden'}
+  /api/organizer/events/{event_id}:
+    get:
+      tags: [Read Models]
+      operationId: get_organizer_event
+      x-implementation-status: implemented
+      summary: Retrieve an owned event with editable draft fields, including unpublished events
+      security: [{bearerAuth: []}]
+      parameters: [{'$ref': '#/components/parameters/EventId'}]
+      responses:
+        '200': {description: Owned event detail, content: {application/json: {schema: {'$ref': '#/components/schemas/OrganizerEvent'}}}}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '403': {'$ref': '#/components/responses/Forbidden'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+  /api/organizer/dashboard:
+    get:
+      tags: [Read Models]
+      operationId: get_organizer_dashboard
+      x-implementation-status: implemented
+      summary: Summary counts for events owned by the authenticated organizer
+      security: [{bearerAuth: []}]
+      responses:
+        '200': {description: Dashboard counts, content: {application/json: {schema: {'$ref': '#/components/schemas/OrganizerDashboard'}}}}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '403': {'$ref': '#/components/responses/Forbidden'}
+  /api/events/{event_id}/participants:
+    get:
+      tags: [Read Models]
+      operationId: list_event_participants
+      x-implementation-status: implemented
+      summary: Owner-only roster; contains participant identifiers and names, never emails
+      security: [{bearerAuth: []}]
+      parameters: [{'$ref': '#/components/parameters/EventId'}]
+      responses:
+        '200': {description: Event roster, content: {application/json: {schema: {'$ref': '#/components/schemas/ParticipantRosterResponse'}}}}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '403': {'$ref': '#/components/responses/Forbidden'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+  /api/events/{event_id}/participation-summary:
+    get:
+      tags: [Read Models]
+      operationId: get_event_participation_summary
+      x-implementation-status: implemented
+      summary: Event status counts and reconfirmation totals for the owning organizer
+      security: [{bearerAuth: []}]
+      parameters: [{'$ref': '#/components/parameters/EventId'}]
+      responses:
+        '200': {description: Participation summary, content: {application/json: {schema: {'$ref': '#/components/schemas/ParticipationSummary'}}}}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '403': {'$ref': '#/components/responses/Forbidden'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+
 components:
   securitySchemes:
     bearerAuth:
@@ -593,7 +707,110 @@ components:
           type: string
           enum: [participant, organizer]
           default: participant
+        full_name:
+          type: [string, 'null']
+          maxLength: 120
+          description: Optional participant or organizer display name
           description: One account has one selected role; organizer signup does not grant access to other organizers' events.
+    ProfileResponse:
+      type: object
+      required: [id, email, full_name, role]
+      properties:
+        id: {type: string}
+        email: {type: string, format: email}
+        full_name: {type: [string, 'null'], maxLength: 120}
+        role: {type: string, enum: [participant, organizer]}
+    ProfileUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [full_name]
+      properties:
+        full_name: {type: [string, 'null'], maxLength: 120}
+    MyRegistration:
+      type: object
+      required: [id, event_id, event_title, event_status, event_starts_at, event_ends_at, event_location, status, registered_at, reconfirmation_intent, checked_in_at]
+      properties:
+        id: {type: integer}
+        event_id: {type: integer}
+        event_title: {type: string}
+        event_status: {type: string, enum: [draft, published, cancelled]}
+        event_starts_at: {type: [string, 'null'], format: date-time}
+        event_ends_at: {type: [string, 'null'], format: date-time}
+        event_location: {type: [string, 'null']}
+        status: {type: string, enum: [confirmed, waitlisted, cancelled]}
+        registered_at: {type: string, format: date-time}
+        reconfirmation_intent: {type: [string, 'null'], enum: [attending, not_attending, unsure, null]}
+        checked_in_at: {type: [string, 'null'], format: date-time}
+    MyRegistrationsResponse:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {'$ref': '#/components/schemas/MyRegistration'}}
+    OrganizerEvent:
+      type: object
+      required: [id, title, status, capacity, waitlist_enabled, category, description, registration_opens_at, registration_closes_at, cancellation_reason, event_format, starts_at, ends_at, location]
+      properties:
+        id: {type: integer}
+        title: {type: string}
+        status: {type: string, enum: [draft, published, cancelled]}
+        capacity: {type: integer}
+        waitlist_enabled: {type: boolean}
+        category: {type: [string, 'null']}
+        description: {type: [string, 'null']}
+        registration_opens_at: {type: [string, 'null'], format: date-time}
+        registration_closes_at: {type: [string, 'null'], format: date-time}
+        cancellation_reason: {type: [string, 'null']}
+        event_format: {type: [string, 'null'], enum: [in_person, online, null]}
+        starts_at: {type: [string, 'null'], format: date-time}
+        ends_at: {type: [string, 'null'], format: date-time}
+        location: {type: [string, 'null']}
+    OrganizerEventsResponse:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {'$ref': '#/components/schemas/OrganizerEvent'}}
+    ParticipantRosterItem:
+      type: object
+      required: [registration_id, participant_id, full_name, status, registered_at, reconfirmation_intent, checked_in_at]
+      properties:
+        registration_id: {type: integer}
+        participant_id: {type: string}
+        full_name: {type: [string, 'null']}
+        status: {type: string, enum: [confirmed, waitlisted, cancelled]}
+        registered_at: {type: string, format: date-time}
+        reconfirmation_intent: {type: [string, 'null'], enum: [attending, not_attending, unsure, null]}
+        checked_in_at: {type: [string, 'null'], format: date-time}
+    ParticipantRosterResponse:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {'$ref': '#/components/schemas/ParticipantRosterItem'}}
+    ParticipationSummary:
+      type: object
+      required: [event_id, capacity, confirmed, waitlisted, cancelled, pending_offers, checked_in, reconfirmed_attending, reconfirmed_not_attending, reconfirmed_unsure, reconfirmation_unanswered]
+      properties:
+        event_id: {type: integer}
+        capacity: {type: integer}
+        confirmed: {type: integer}
+        waitlisted: {type: integer}
+        cancelled: {type: integer}
+        pending_offers: {type: integer}
+        checked_in: {type: integer}
+        reconfirmed_attending: {type: integer}
+        reconfirmed_not_attending: {type: integer}
+        reconfirmed_unsure: {type: integer}
+        reconfirmation_unanswered: {type: integer}
+    OrganizerDashboard:
+      type: object
+      required: [event_count, draft_events, published_events, cancelled_events, confirmed_registrations, waitlisted_registrations, checked_in]
+      properties:
+        event_count: {type: integer}
+        draft_events: {type: integer}
+        published_events: {type: integer}
+        cancelled_events: {type: integer}
+        confirmed_registrations: {type: integer}
+        waitlisted_registrations: {type: integer}
+        checked_in: {type: integer}
     AccountLoginRequest:
       type: object
       additionalProperties: false

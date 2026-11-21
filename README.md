@@ -202,14 +202,14 @@ The draft HTTP API contract is in [`docs/api/openapi.yaml`](docs/api/openapi.yam
 Health, event discovery, account authentication, and participant registration
 and cancellation, reconfirmation, and offer acceptance operations are
 implemented. Organizer event creation, publication, and check-in routes are
-also implemented. The partner API-key catalog is still planned.
+also implemented. The partner API-key catalog is implemented.
 
 ## Status
 
 Backend foundation is available. Frontend and deployment infrastructure are not yet implemented.
 
 
-## Backend event planning and CI (schema version 3)
+## Backend event planning and CI (introduced in schema version 3)
 
 GitHub Actions runs the full backend test suite, API contract checks, and a
 SQLite migration smoke test on pull requests and pushes to `main`.
@@ -238,7 +238,7 @@ check-in, and waitlist acceptance retain their existing service rules.
 
 **Database upgrade:** Stop Uvicorn, back up the exact SQLite file currently in
 use, then run `python -m app.cli.migrate --database <path>` from `backend/`.
-`--check` must report schema version 3 before restarting. No existing database
+`--check` must report the current schema version (4 after Batch B) before restarting. No existing database
 is silently migrated on startup. Do not modify unrelated STB databases.
 
 ## Partner catalog API (Aeriva and CourtSlot)
@@ -262,4 +262,62 @@ team's server key to revoke its access. HTTPS is required before distributing
 keys to external teams.
 
 See [`docs/integrations/partner-catalog.md`](docs/integrations/partner-catalog.md)
-for the integration contract and Windows development examples.
+for the partner-facing API contract, request examples, and response semantics.
+
+## Batch B: account profiles, registration history and organizer read APIs
+
+`POST /api/auth/register` now optionally accepts `full_name` (1–120 visible
+characters after trimming). Existing accounts have `null` names until set.
+`GET /api/users/me` returns the live account ID, email, display name and stored
+single role; `PATCH /api/users/me` accepts only `{ "full_name": "Your Name" }`
+or `null` to clear it. It cannot modify email or role. Unlike the legacy
+JWT-only `/api/auth/me`, the new profile checks the current database record.
+
+Participant-only:
+
+- `GET /api/registrations/me` — all own registrations, including cancelled history,
+  most recent first, and the event's status, reconfirmation and check-in info.
+- `GET /api/registrations/me/{registration_id}` — a single own registration;
+  other people's IDs return 404.
+
+Organizer-only:
+
+- `GET /api/organizer/events` — own draft, published and cancelled events.
+- `GET /api/organizer/events/{event_id}` — own event detail, including editable
+  draft fields, schedule, registration windows, and cancellation reason.
+- `GET /api/organizer/dashboard` — own event and participation counts.
+- `GET /api/events/{event_id}/participants` — own event roster with participant
+  IDs, optional names, registration states, reconfirmation and check-in; no emails.
+- `GET /api/events/{event_id}/participation-summary` — owner-only capacity,
+  registrations, pending offers, reconfirmation and attendance totals. This is
+  operational reporting, not the later privacy-aggregated Audience Evidence API.
+
+All read endpoints reject nonexistent/stale accounts and enforce the immutable
+single stored role. The event roster is not accessible through the public or
+partner catalog. Lists are currently unpaginated for the MVP.
+
+**Schema migration:** Stop the API, back up the exact SQLite file, and run the
+existing `app.cli.migrate --database <path>` command followed by `--check`.
+The expected schema version is **4**. Existing profiles are preserved; the new
+`users.full_name` column is nullable. Old databases do not upgrade at startup.
+
+### Local environment file
+
+The repository now contains `.env.example` with **no actual credentials**.
+Copy it to an ignored `.env` file and replace blank secret values with long,
+random secrets. FastAPI deliberately does not auto-read `.env` files. For local
+PowerShell development, load simple unquoted `KEY=value` entries into the
+current process before starting Uvicorn:
+
+```powershell
+Copy-Item .env.example .env  # first-time setup; edit .env before loading
+Get-Content .env | ForEach-Object {
+    if ($_ -match '^([A-Z][A-Z0-9_]*)=(.*)$') {
+        [Environment]::SetEnvironmentVariable($matches[1], $matches[2], 'Process')
+    }
+}
+```
+
+The same environment variable names will be used by Docker Compose later.
+Never commit `.env`, real secrets, or a production database. Empty secret values
+do **not** enable authentication and must be replaced before API usage.
