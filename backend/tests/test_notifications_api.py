@@ -187,7 +187,7 @@ def test_explicit_v5_to_v6_migration_preserves_user_events_and_offers(tmp_path: 
             conn.exec_driver_sql("INSERT INTO users (id,email,password_hash,role) "
                                   "VALUES ('alice','alice@example.com','hash','participant')")
             conn.exec_driver_sql("DROP TABLE notifications")
-            conn.exec_driver_sql("DELETE FROM schema_migrations WHERE version=6")
+            conn.exec_driver_sql("DELETE FROM schema_migrations WHERE version>=6")
         with pytest.raises(MigrationRequired):
             check_database_ready(engine)
         assert migrate_database(engine) is True

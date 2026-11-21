@@ -1,5 +1,6 @@
 """Event draft lifecycle with transactional organizer ownership checks."""
 from datetime import UTC, datetime
+from math import isfinite
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
@@ -57,6 +58,13 @@ def _validate_fields(fields: dict[str, object]) -> dict[str, object]:
             if not isinstance(value, str) or len(value.strip()) > maximum:
                 raise ValueError(f"{name} exceeds its character limit")
             normalized[name] = value.strip() or None
+    for name, minimum, maximum in (("latitude", -90, 90), ("longitude", -180, 180)):
+        if name in normalized and normalized[name] is not None:
+            value = normalized[name]
+            if type(value) not in (float, int) or not isfinite(value) or not minimum <= value <= maximum:
+                raise ValueError(f"{name} must be finite and between {minimum} and {maximum}")
+    if "venue_type" in normalized and normalized["venue_type"] not in (None, "indoor", "outdoor", "mixed", "unknown"):
+        raise ValueError("Unsupported venue_type")
     for name in ("starts_at", "ends_at", "registration_opens_at", "registration_closes_at"):
         if name in normalized:
             normalized[name] = _utc_naive(normalized[name])
@@ -93,6 +101,8 @@ def create_event_draft(
     location: str | None = None, category: str | None = None,
     description: str | None = None, registration_opens_at: datetime | None = None,
     registration_closes_at: datetime | None = None,
+    latitude: float | None = None, longitude: float | None = None,
+    venue_type: str | None = None,
 ) -> int:
     if not organizer_id.strip():
         raise ValueError("organizer_id cannot be empty")
@@ -102,7 +112,10 @@ def create_event_draft(
         location=location, category=category, description=description,
         registration_opens_at=registration_opens_at,
         registration_closes_at=registration_closes_at,
+        latitude=latitude, longitude=longitude, venue_type=venue_type,
     ))
+    if (fields["latitude"] is None) != (fields["longitude"] is None):
+        raise ValueError("latitude and longitude must both be provided or both omitted")
     with sessions.begin() as session:
         event = Event(organizer_id=organizer_id.strip(), **fields, status=EventStatus.DRAFT.value)
         session.add(event)
@@ -119,7 +132,7 @@ def update_event_draft(
     allowed = {
         "title", "category", "description", "capacity", "waitlist_enabled",
         "event_format", "starts_at", "ends_at", "location", "registration_opens_at",
-        "registration_closes_at",
+        "registration_closes_at", "latitude", "longitude", "venue_type",
     }
     if not changes.keys() <= allowed:
         raise ValueError("Unknown event field")
@@ -133,6 +146,10 @@ def update_event_draft(
             raise EventForbidden("Only the event organizer can update this event")
         if event.status != EventStatus.DRAFT.value:
             raise EventNotEditable("Only draft events can be edited")
+        next_lat = fields.get("latitude", event.latitude)
+        next_lon = fields.get("longitude", event.longitude)
+        if (next_lat is None) != (next_lon is None):
+            raise ValueError("latitude and longitude must both be provided or both omitted")
         for name, value in fields.items():
             setattr(event, name, value)
 

@@ -939,7 +939,7 @@ components:
         items: {type: array, items: {'$ref': '#/components/schemas/MyRegistration'}}
     OrganizerEvent:
       type: object
-      required: [id, title, status, capacity, waitlist_enabled, category, description, registration_opens_at, registration_closes_at, cancellation_reason, event_format, starts_at, ends_at, location]
+      required: [id, title, status, capacity, waitlist_enabled, category, description, registration_opens_at, registration_closes_at, cancellation_reason, event_format, starts_at, ends_at, location, latitude, longitude, venue_type]
       properties:
         id: {type: integer}
         title: {type: string}
@@ -955,6 +955,9 @@ components:
         starts_at: {type: [string, 'null'], format: date-time}
         ends_at: {type: [string, 'null'], format: date-time}
         location: {type: [string, 'null']}
+        latitude: {type: [number, 'null'], minimum: -90, maximum: 90}
+        longitude: {type: [number, 'null'], minimum: -180, maximum: 180}
+        venue_type: {type: [string, 'null'], enum: [indoor, outdoor, mixed, unknown, null]}
     OrganizerEventsResponse:
       type: object
       required: [items]
@@ -1054,6 +1057,7 @@ components:
           enum: [participant, organizer]
     EventDraftRequest:
       type: object
+      description: Optional latitude and longitude form a pair; use WGS84 decimal degrees. A missing pair does not prevent publication, but prevents environmental assessment.
       additionalProperties: false
       required: [title, capacity]
       properties:
@@ -1079,6 +1083,9 @@ components:
         location:
           type: [string, 'null']
           maxLength: 240
+        latitude: {type: [number, 'null'], minimum: -90, maximum: 90}
+        longitude: {type: [number, 'null'], minimum: -180, maximum: 180}
+        venue_type: {type: [string, 'null'], enum: [indoor, outdoor, mixed, unknown, null]}
         category:
           type: [string, 'null']
           maxLength: 64
@@ -1094,7 +1101,7 @@ components:
     EventUpdateRequest:
       type: object
       additionalProperties: false
-      description: Any omitted field stays unchanged; only draft events may be updated.
+      description: Any omitted field stays unchanged; only draft events may be updated. Latitude and longitude must both be set or both be null.
       properties:
         title: {type: string, minLength: 1, maxLength: 200}
         capacity: {type: integer, minimum: 1}
@@ -1103,6 +1110,9 @@ components:
         starts_at: {type: [string, 'null'], format: date-time}
         ends_at: {type: [string, 'null'], format: date-time}
         location: {type: [string, 'null'], maxLength: 240}
+        latitude: {type: [number, 'null'], minimum: -90, maximum: 90}
+        longitude: {type: [number, 'null'], minimum: -180, maximum: 180}
+        venue_type: {type: [string, 'null'], enum: [indoor, outdoor, mixed, unknown, null]}
         category: {type: [string, 'null'], maxLength: 64}
         description: {type: [string, 'null'], maxLength: 2000}
         registration_opens_at: {type: [string, 'null'], format: date-time}
@@ -1165,6 +1175,9 @@ components:
         starts_at: {type: [string, 'null'], format: date-time}
         ends_at: {type: [string, 'null'], format: date-time}
         location: {type: [string, 'null'], maxLength: 240}
+        latitude: {type: [number, 'null'], minimum: -90, maximum: 90}
+        longitude: {type: [number, 'null'], minimum: -180, maximum: 180}
+        venue_type: {type: [string, 'null'], enum: [indoor, outdoor, mixed, unknown, null]}
         registration_opens_at: {type: [string, 'null'], format: date-time}
         registration_closes_at: {type: [string, 'null'], format: date-time}
     EventListResponse:

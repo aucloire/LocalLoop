@@ -10,7 +10,7 @@ This document describes how an external service can retrieve LocalLoop's **publi
 
 | Item | Value |
 | --- | --- |
-| Base URL | **To be provided by the LocalLoop team** (`https://...`) |
+| Base URL | Intended: `https://localloop.stei.fun` (not yet verified as deployed) |
 | Protocol | HTTPS for external integrations |
 | Request/response format | JSON |
 | Authentication | `X-API-Key` request header |
@@ -127,7 +127,10 @@ The detail endpoint returns one object with the same fields as an individual ite
 | `event_format` | string, optional | `in_person` or `online` |
 | `starts_at` | datetime, optional | Scheduled start in UTC |
 | `ends_at` | datetime, optional | Scheduled end in UTC |
-| `location` | string, optional | Human-readable event location, not coordinates or a facility ID |
+| `location` | string, optional | Human-readable event location, not a facility ID |
+| `latitude` | number, optional | WGS84 latitude, −90..90, supplied with longitude |
+| `longitude` | number, optional | WGS84 longitude, −180..180, supplied with latitude |
+| `venue_type` | string, optional | `indoor`, `outdoor`, `mixed` or `unknown` |
 | `registration_opens_at` | datetime, optional | Registration opening instant, UTC |
 | `registration_closes_at` | datetime, optional | Registration closing instant, UTC |
 
@@ -152,7 +155,7 @@ Error responses for `401`, `404`, and `503` use flat `code` and `message` fields
 
 ## Integration notes for Aeriva and CourtSlot
 
-**Aeriva:** Published event dates, times, format, category, and text location can provide event context for environmental advisories. The catalog does **not** currently provide latitude/longitude, weather forecasts, or environmental scores. If Aeriva requires coordinates, please agree on a location-resolution contract with LocalLoop first.
+**Aeriva:** Published event dates, times, format, category, optional WGS84 coordinates, and text location can provide event context for environmental advisories. Coordinates may be omitted, and the catalog provides neither forecasts nor environmental scores. If coordinates are absent, the consumer must ask the user to select a location rather than guess.
 
 **CourtSlot:** Published event dates, times, location, format, and capacity can provide context for facility discovery. The catalog does **not** currently contain CourtSlot facility IDs, booking references, or confirmed reservations. LocalLoop's event capacity is unrelated to a facility's bookable capacity. **Facility availability must never be treated as a reservation confirmation.**
 
@@ -165,3 +168,41 @@ This interface only covers **partner-to-LocalLoop event data retrieval**. LocalL
 - Runtime OpenAPI specification: `GET /openapi.json` on the provided LocalLoop server, once deployed.
 
 For your integration, please share which fields you need (especially coordinates or facility identifiers), your expected request frequency, and the API contract LocalLoop should use to call your service. Use your existing inter-group contact channel for questions and credential delivery; **never post API keys publicly**.
+
+## Coordinate and venue data for environmental integrations
+
+The event API now optionally includes `latitude`, `longitude`, and `venue_type`
+when present in an organizer's published event. The coordinate fields are
+WGS84 decimal degrees, always supplied **together** (latitude −90..90,
+longitude −180..180), and are omitted when not known. `venue_type` is one of
+`indoor`, `outdoor`, `mixed`, or `unknown`; omission means it was not provided.
+These optional additions do not change the existing required fields or filter
+semantics. The free-text `location` field is not a verified geocoding result.
+`in_person` does not by itself mean an outdoor event. Aeriva can use published
+coordinates plus `starts_at` and `ends_at` for its environmental assessment, or
+ask the user to select a location when coordinates are absent. Do not infer
+coordinates from the location string or assign a default city center.
+
+## Consumer request practices and service policies
+
+The following distinguishes **LocalLoop's current API behavior** from the
+multi-group *target policy* proposed in AERIVA Integration Contract v1.0.0
+(2026-11-22). The target is **not evidence** that LocalLoop enforces these
+limits today.
+
+| Concern | LocalLoop status and consumer guidance |
+| --- | --- |
+| Authentication | Every partner request must carry its team's assigned `X-API-Key` in a request header. Keys are independently replaceable. There is no fixed key expiry configured; rotation or revocation may occur. |
+| Target rate policy | The shared proposal is **60 requests/minute per API key per service** with `429` and `Retry-After` if exceeded. **The LocalLoop partner catalog does not yet implement or guarantee this quota or a `429` response.** Clients should pace calls and plan for a future published limit. |
+| Client timeout | The inter-group integration reference recommends a **10-second total user-request budget** including upstream activity. This is a client/integrator policy; it is not a server availability guarantee. |
+| GET retries | A client may retry **once** for transient network faults or HTTP 502/503/504, within its request budget. Do not retry invalid credentials (401), validation errors (422), or nonexistent events (404). Honor `Retry-After` if LocalLoop later provides it. |
+| Caching | The shared policy permits caching GET results for **at most five minutes**, or less when the server indicates shorter validity. Events may be edited while in draft, cancelled after publication, or otherwise become unavailable. Keep cache timestamps and refresh as needed. |
+| Error shape | LocalLoop currently uses top-level `code` and `message` for 401, 404 and 503 (not the nested error shape proposed for AERIVA/CourtSlot). HTTP 422 returns FastAPI validation details. Do not rely on a nested `error` object when calling LocalLoop. |
+| Content and updates | Results are published-only snapshots. They are not guaranteed to remain published, and the API provides no webhook, `ETag`, pagination or freshness header contract. The absence of a field is different from an explicit value. |
+
+The intended HTTPS hostname is `https://localloop.stei.fun`. This is the
+planned external deployment address; **do not treat it as a verified working
+host until the LocalLoop team confirms deployment and a successful authenticated
+request from outside the local network**. AERIVA and CourtSlot should obtain
+production credentials privately and should not embed them into Expo or other
+public client bundles.
