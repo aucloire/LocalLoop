@@ -15,6 +15,11 @@ class EventStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
+class EventFormat(StrEnum):
+    IN_PERSON = "in_person"
+    ONLINE = "online"
+
+
 class RegistrationStatus(StrEnum):
     CONFIRMED = "confirmed"
     WAITLISTED = "waitlisted"
@@ -29,12 +34,20 @@ class Event(Base):
             "status IN ('draft', 'published', 'cancelled')",
             name="ck_events_status",
         ),
+        CheckConstraint(
+            "event_format IS NULL OR event_format IN ('in_person', 'online')",
+            name="ck_events_format",
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     title: Mapped[str] = mapped_column(String(200))
     organizer_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     capacity: Mapped[int] = mapped_column(Integer)
+    event_format: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    starts_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    location: Mapped[str | None] = mapped_column(String(240), nullable=True)
     waitlist_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     status: Mapped[str] = mapped_column(String(16), default=EventStatus.DRAFT.value)
 

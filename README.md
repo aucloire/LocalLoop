@@ -35,7 +35,10 @@ After installing the backend's development dependencies in a virtual environment
 
 For local API development, run `python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8765 --reload --reload-dir backend`.
 The SQLite database defaults to `backend/data/localloop.sqlite3`. Set `LOCALLOOP_DATABASE_PATH` to override its location.
-Startup creates missing tables for a fresh database; it does not migrate existing tables. The catalog is empty until event data is added.
+Startup creates missing tables but does not migrate existing tables. Databases created before the event-planning fields were added require a schema migration or an intentional reset of disposable local test data.
+The catalog is empty until event data is added.
+
+Event draft creation and publication are available as application services. Their HTTP write routes remain planned until verified organizer authentication is implemented.
 
 ## API contract
 
