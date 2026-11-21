@@ -465,10 +465,38 @@ paths:
     get:
       tags: [Partner Catalog]
       operationId: list_partner_events
-      x-implementation-status: planned
-      summary: List published events for partner groups
+      x-implementation-status: implemented
+      summary: List published events for Aeriva and CourtSlot
+      description: |
+        Read-only, published events only. Accepts the same search filters and
+        returns the same public event fields as GET /api/events. X-API-Key
+        authenticates the partner service; it is never a user JWT.
+        Optional null event fields are omitted. All returned timestamps are UTC.
+        No participant, registration, or attendance records are exposed.
       security:
         - partnerApiKey: []
+      parameters:
+        - name: q
+          in: query
+          schema: {type: string, maxLength: 100}
+          description: Case-insensitive title/description substring search
+        - name: category
+          in: query
+          schema: {type: string, maxLength: 64}
+        - name: event_format
+          in: query
+          schema: {type: string, enum: [in_person, online]}
+        - name: location
+          in: query
+          schema: {type: string, maxLength: 100}
+        - name: starts_from
+          in: query
+          schema: {type: string, format: date-time}
+          description: Inclusive UTC start bound (timezone required)
+        - name: starts_before
+          in: query
+          schema: {type: string, format: date-time}
+          description: Exclusive UTC start bound (timezone required)
       responses:
         '200':
           description: Published event catalog
@@ -478,6 +506,42 @@ paths:
                 $ref: '#/components/schemas/EventListResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '503':
+          description: Partner API key configuration is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/public/events/{event_id}:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      tags: [Partner Catalog]
+      operationId: get_partner_event
+      x-implementation-status: implemented
+      summary: Retrieve one published event for a partner
+      description: |
+        Returns the same public event fields as GET /api/events/{event_id}.
+        An unpublished, cancelled or unknown event returns 404.
+      security:
+        - partnerApiKey: []
+      responses:
+        '200':
+          description: Published event detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: Partner API key configuration is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
 components:
   securitySchemes:
     bearerAuth:
