@@ -1,0 +1,68 @@
+from datetime import datetime
+from enum import StrEnum
+
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, String, func
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class EventStatus(StrEnum):
+    DRAFT = "draft"
+    PUBLISHED = "published"
+    CANCELLED = "cancelled"
+
+
+class RegistrationStatus(StrEnum):
+    CONFIRMED = "confirmed"
+    WAITLISTED = "waitlisted"
+    CANCELLED = "cancelled"
+
+
+class Event(Base):
+    __tablename__ = "events"
+    __table_args__ = (
+        CheckConstraint("capacity > 0", name="ck_events_positive_capacity"),
+        CheckConstraint(
+            "status IN ('draft', 'published', 'cancelled')",
+            name="ck_events_status",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    capacity: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16), default=EventStatus.DRAFT.value)
+
+
+class Registration(Base):
+    __tablename__ = "registrations"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('confirmed', 'waitlisted', 'cancelled')",
+            name="ck_registrations_status",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id"))
+    participant_id: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(
+        String(16), default=RegistrationStatus.CONFIRMED.value
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.current_timestamp()
+    )
+
+
+Index(
+    "uq_registrations_active_participant",
+    Registration.event_id,
+    Registration.participant_id,
+    unique=True,
+    sqlite_where=Registration.status.in_(
+        (RegistrationStatus.CONFIRMED.value, RegistrationStatus.WAITLISTED.value)
+    ),
+)
