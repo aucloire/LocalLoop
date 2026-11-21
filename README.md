@@ -98,7 +98,7 @@ Backend menggunakan pola modular dengan pemisahan `api/`, `application/`, `domai
 | Layanan integrasi | Python, FastAPI, `httpx` |
 | Pengujian dan CI | Pytest, GitHub Actions, OpenAPI |
 | Mobile yang direncanakan | React Native / Expo |
-| Deployment yang direncanakan | Docker Compose, Nginx, Cloudflare Tunnel, STB Armbian |
+| Deployment (konfigurasi tersedia, belum terverifikasi berjalan) | Docker Compose, Nginx, Cloudflare Tunnel, STB Armbian |
 
 ### Arsitektur deployment yang direncanakan
 
@@ -122,7 +122,7 @@ Layanan integrasi LocalLoop       <- di luar STB
 CourtSlot API                     <- integrasi setelah kontrak dikonfirmasi
 ```
 
-Docker Compose, gateway Nginx, tunnel, dan aplikasi Expo **belum dibuat/di-deploy** pada versi repositori yang diperiksa. Layanan integrasi tidak boleh diletakkan di STB bersama layanan inti. Konfigurasi deployment nantinya harus mengisolasi LocalLoop dari aplikasi lain pada STB serta menetapkan batas CPU/memori dan penyimpanan persisten.
+Konfigurasi Docker Compose, gateway Nginx, penyimpanan SQLite persisten, dan kontainer Cloudflare Tunnel tersedia di `infra/` tetapi **belum dinyatakan telah diterapkan atau diuji di STB**. Expo dan integrasi CourtSlot belum tersedia. Layanan integrasi AERIVA tetap dijalankan **di luar STB**. Kontainer LocalLoop menggunakan jaringan dan volume tersendiri tanpa membuka port host saat deployment publik.
 
 ## Struktur repositori
 
@@ -137,6 +137,7 @@ LocalLoop/
 │   ├── app/infrastructure/     # Database, autentikasi, migrasi
 │   ├── app/cli/                # Utilitas migrasi dan pembuatan akun
 │   └── tests/                  # Pengujian backend
+├── infra/                      # Konfigurasi Docker, Nginx, Tunnel, pencadangan
 ├── integration/
 │   ├── localloop_context/      # Adapter HTTP AERIVA dan endpoint konteks
 │   ├── tests/                  # Pengujian dengan mock jaringan
@@ -149,14 +150,14 @@ LocalLoop/
 └── README.md
 ```
 
-Folder aplikasi mobile dan infrastruktur Docker belum ada; karena itu tidak dicantumkan sebagai struktur yang sudah tersedia.
+Folder aplikasi mobile belum tersedia. Folder `infra/` berisi konfigurasi kontainer, bukan bukti bahwa deployment publik sudah berfungsi.
 
 ## Persyaratan dan instalasi
 
 - Python **3.11 atau lebih baru**, `pip`, dan Git.
 - PowerShell untuk perintah Windows berikut; pengguna Linux/macOS dapat menggunakan perintah Python dan aktivasi *virtual environment* yang setara.
 - Port lokal `8765` untuk API inti dan `8780` untuk layanan integrasi, bila kedua layanan dijalankan.
-- Docker **tidak diperlukan** untuk menjalankan pengembangan lokal saat ini.
+- Docker **tidak diperlukan** untuk pengembangan Python langsung; untuk pengujian kontainer, diperlukan Docker Engine/Desktop dan plugin Compose.
 
 Dari direktori akar repositori di PowerShell:
 
@@ -447,7 +448,59 @@ Repositori memakai GitHub Actions untuk pengujian backend, migrasi, serta kontra
 | API Registry | **[Isi tautan entri LocalLoop setelah terdaftar]** |
 | Dokumentasi API | `docs/api/openapi.yaml`, `http://127.0.0.1:8765/openapi.json` setelah server lokal aktif |
 
-Target infrastruktur TST adalah Core API dalam Docker dengan batas CPU/memori, gateway Nginx, penyimpanan SQLite persisten, dan Cloudflare Tunnel HTTPS pada STB K01. **Konfigurasi Docker dan tunnel belum ada di repositori saat dokumen ini dibuat**; tautan target tidak boleh digunakan sebagai bukti layanan sudah berjalan. Kunci dan token hanya disimpan pada konfigurasi privat.
+Konfigurasi STB berada di `infra/compose.yaml`, `infra/Dockerfile`, dan `infra/nginx.conf`. Masing-masing kontainer diberi batas CPU/memori, kebijakan `restart: unless-stopped`, serta pengaturan akses minimum. SQLite memakai *named volume* `localloop_sqlite-data` (nama aktual bergantung pada proyek Compose). Tidak ada port yang dipublikasikan ke host untuk konfigurasi publik. Cloudflare Tunnel hanya aktif jika profil `public` diaktifkan. **File konfigurasi ini bukan bukti bahwa URL produksi sudah aktif.**
+
+### Menjalankan Docker secara lokal
+
+Dari akar repositori dengan Docker Engine/Desktop dan plugin Compose tersedia, gunakan `.env` privat yang telah berisi `LOCALLOOP_JWT_SECRET` dengan nilai acak minimal 32 byte. Berkas `.env` tidak dimasukkan ke Git. Instalasi Pandoc/WeasyPrint tidak diperlukan untuk Docker.
+
+```powershell
+# Validasi konfigurasi (jangan bagikan output yang memuat rahasia)
+docker compose --env-file .env -f infra/compose.yaml -f infra/compose.local.yaml config --quiet
+
+# Uji coba lokal; gateway hanya terikat ke 127.0.0.1:8765
+docker compose --env-file .env -f infra/compose.yaml -f infra/compose.local.yaml up -d --build
+Invoke-RestMethod http://127.0.0.1:8765/api/health
+```
+
+Jika port `8765` masih dipakai oleh Uvicorn lokal, hentikan proses tersebut sebelum menjalankan kontainer. Endpoint Swagger lokal tersedia pada `http://127.0.0.1:8765/docs`. Jalankan layanan inti dengan **satu worker** karena SQLite ditujukan untuk beban tulis ringan. Database yang baru dibuat akan diinisialisasi, sedangkan database lama harus dimigrasikan secara eksplisit. Jangan menyalin database PocketBase atau memakai volume aplikasi lain.
+
+### Menjalankan di STB Armbian
+
+Konfigurasi hostname `localloop.stei.fun` dan Cloudflare Tunnel harus dibuat pada akun/Registry yang berwenang. Atur *Public Hostname* pada Cloudflare untuk mengarah ke **`http://gateway:8080`** dalam jaringan Docker LocalLoop, bukan ke port host atau layanan PocketBase. Simpan `TUNNEL_TOKEN` di `.env` STB dan verifikasi bahwa `LOCALLOOP_JWT_SECRET` serta API key partner berbeda, kuat, dan tidak tercatat pada repositori.
+
+```bash
+# Jalankan dari direktori akar repo di STB; jangan gunakan compose.local.yaml
+uname -m
+docker compose version
+# Sebelum deployment pertama, pastikan variabel rahasia sudah terisi.
+docker compose --env-file .env -f infra/compose.yaml --profile public up -d --build
+docker compose --env-file .env -f infra/compose.yaml ps
+curl -fsS https://localloop.stei.fun/api/health
+```
+
+Alamat HTTPS di atas masih merupakan **target** sampai registrasi domain, tunnel, dan pengujian jaringan luar berhasil. Layanan integrasi dan build Expo **tidak** dikerjakan di STB. Untuk memeriksa sumber daya, gunakan `docker stats` dan `free -h`. Periksa juga penggunaan jaringan dan *rate limit* Cloudflare sebelum membuka API untuk publik; Nginx membatasi lalu lintas per koneksi sumber *tunnel*, bukan per pengguna asli.
+
+### Pencadangan dan migrasi SQLite
+
+Saat kontainer `core` aktif, jalankan skrip berikut melalui shell Linux/STB:
+
+```bash
+bash infra/backup.sh
+```
+
+Skrip memakai *SQLite online backup API* untuk menghasilkan snapshot yang konsisten di folder `backups/` (diabaikan Git). **Salin hasilnya ke perangkat lain** dan uji proses pemulihan sebelum sistem dipakai. Jangan memakai `docker compose down -v`, karena opsi `-v` akan menghapus *named volume* database.
+
+Jika database yang dipasang berasal dari versi skema lebih lama, hentikan layanan API, buat cadangan terlebih dahulu, lalu migrasikan berkas yang benar melalui kontainer:
+
+```bash
+docker compose --env-file .env -f infra/compose.yaml stop core
+docker compose --env-file .env -f infra/compose.yaml run --rm --no-deps core python -m app.cli.migrate --database /var/lib/localloop/localloop.sqlite3
+docker compose --env-file .env -f infra/compose.yaml run --rm --no-deps core python -m app.cli.migrate --database /var/lib/localloop/localloop.sqlite3 --check
+docker compose --env-file .env -f infra/compose.yaml --profile public up -d
+```
+
+Pemeriksaan akhir harus menunjukkan skema versi **7**. Jangan memigrasikan database layanan lain. Jangan menjalankan perintah migrasi produksi sebelum memiliki cadangan terverifikasi.
 
 ## Dokumentasi dan berkas pengumpulan
 
@@ -475,7 +528,7 @@ Ketentuan penugasan juga meminta penggunaan API dari sedikitnya dua kelompok lai
 ## Batasan sistem
 
 - Expo/mobile UI, berkas APK, dan akun demo aplikasi belum tersedia.
-- Docker Compose, Nginx, tunnel STB, URL produksi, dan entri Registry belum dapat dinyatakan selesai.
+- File Docker Compose, Nginx, dan konfigurasi Tunnel telah disiapkan, tetapi deployment di STB, URL produksi yang dapat diakses, serta entri Registry belum terverifikasi.
 - API AERIVA belum diuji *end-to-end* dengan kredensial dan data nyata; CourtSlot belum memiliki adapter.
 - Layanan konteks pada port `8780` belum memiliki autentikasi untuk konsumen; gunakan secara lokal sampai aksesnya dilindungi.
 - Notifikasi saat ini hanya di dalam aplikasi; belum ada push, email, SMS, atau pengiriman terjadwal.
