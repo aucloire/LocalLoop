@@ -43,7 +43,7 @@ function FilterSheet({ visible, title, subtitle, onClose, children, footer }: Sh
 
   return <Modal visible={mounted} animationType="none" transparent statusBarTranslucent onRequestClose={onClose}>
     <View style={sheetStyles.backdrop}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Close filter" style={StyleSheet.absoluteFillObject} onPress={onClose} />
+      <Pressable accessibilityRole="button" accessibilityLabel="Close filter" style={StyleSheet.absoluteFill} onPress={onClose} />
       <Animated.View style={[sheetStyles.sheet,
         { maxHeight: Math.round(height * 0.87), paddingBottom: Math.max(insets.bottom, 16),
           transform: [{ translateY: sheetOffset }] }] }>
