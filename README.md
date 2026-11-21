@@ -1,172 +1,416 @@
 # LocalLoop
 
-LocalLoop is an event discovery and participation management platform for local communities. Participants discover and register for events; organizers manage capacity, attendance, and audience insights.
+**Platform penemuan kegiatan komunitas dan pengelolaan partisipasi**
 
-## Project components
+**Tugas Besar TST × PWAM**
 
-- `backend/` — FastAPI modular monolith for the participation lifecycle.
-- `frontend/` — React Native (Expo) mobile application.
-- `infra/` — Docker Compose, Nginx, and Cloudflare Tunnel configuration.
-- `docs/` — Architecture notes and API documentation.
+II3160 Teknologi Sistem Terintegrasi · II3140 Pengembangan Aplikasi Web & Mobile
 
-## Core capabilities
+Institut Teknologi Bandung · Kelas K01
 
-- Event registration, cancellation, and capacity enforcement.
-- Waitlist management and seat recovery.
-- Attendance reconfirmation and event check-in.
-- Participation reporting and aggregated audience insights.
+> **Informasi dokumen (22 November 2026):** README ini menjelaskan fitur yang tersedia dalam kode dan cara mengujinya secara lokal. Alamat HTTPS publik merupakan alamat **tujuan deployment**, bukan bukti bahwa layanan sudah online. Integrasi AERIVA sudah dapat diuji menggunakan respons simulasi; aplikasi Expo, Docker/STB, dan integrasi CourtSlot belum tersedia sebagai layanan siap pakai.
 
-## Technology stack
+## Daftar isi
 
-- Backend: Python, FastAPI, Pydantic, SQLAlchemy, SQLite, Pytest.
-- Frontend: React Native and Expo.
-- Infrastructure: Docker Compose, Nginx, Cloudflare Tunnel, GitHub Actions.
+1. [Tentang LocalLoop](#tentang-localloop)
+2. [Identitas dan pembagian tanggung jawab](#identitas-dan-pembagian-tanggung-jawab)
+3. [Pengguna dan fitur](#pengguna-dan-fitur)
+4. [Arsitektur sistem](#arsitektur-sistem)
+5. [Struktur repositori](#struktur-repositori)
+6. [Persyaratan dan instalasi](#persyaratan-dan-instalasi)
+7. [Konfigurasi dan keamanan kredensial](#konfigurasi-dan-keamanan-kredensial)
+8. [Menjalankan layanan dan menggunakan LocalLoop](#menjalankan-layanan-dan-menggunakan-localloop)
+9. [Daftar endpoint API](#daftar-endpoint-api)
+10. [Autentikasi, hak akses, dan kode respons](#autentikasi-hak-akses-dan-kode-respons)
+11. [Integrasi AERIVA dan CourtSlot](#integrasi-aeriva-dan-courtslot)
+12. [Database dan pengujian](#database-dan-pengujian)
+13. [Deployment dan alamat layanan](#deployment-dan-alamat-layanan)
+14. [Dokumentasi dan berkas pengumpulan](#dokumentasi-dan-berkas-pengumpulan)
+15. [Batasan sistem](#batasan-sistem)
 
-## Deployment
+## Tentang LocalLoop
 
-Only the core API and supporting infrastructure will run on the team's Armbian STB. Mobile builds and external integration services will run elsewhere. LocalLoop will be deployed separately from existing STB applications.
+LocalLoop membantu masyarakat menemukan kegiatan lokal dan mendaftar sebagai peserta. Penyelenggara dapat membuat serta menerbitkan kegiatan, menentukan kapasitas dan periode pendaftaran, mengelola daftar tunggu, mencatat konfirmasi kehadiran, melakukan *check-in*, dan melihat ringkasan partisipasi. Pertanyaan minat bersifat opsional dan hanya diproses dengan persetujuan peserta; laporan minat ditampilkan dalam bentuk agregat dengan pembatasan privasi.
 
-## Backend development
+LocalLoop juga menyediakan katalog kegiatan yang dapat dibaca oleh layanan kelompok lain menggunakan API key. Layanan integrasi terpisah dapat mengambil informasi lingkungan dari **AERIVA** untuk mendampingi keputusan terkait waktu dan lokasi kegiatan. Informasi ini hanya bersifat advis, bukan jaminan keamanan atau perubahan otomatis atas pendaftaran.
 
-The FastAPI backend exposes `GET /api/health`, `GET /api/events`, `GET /api/events/{event_id}`, `GET /api/auth/me`, `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/events/{event_id}/registrations`, and `DELETE /api/events/{event_id}/registrations/me`.
-After installing the backend's development dependencies in a virtual environment, run tests from the repository root with `python -m pytest backend/tests`.
+Proyek dikembangkan sebagai **Tugas Besar TST × PWAM** dengan komponen API, integrasi antarkelompok, dan aplikasi mobile. Repositori: **[aucloire/LocalLoop](https://github.com/aucloire/LocalLoop)**.
 
-For local API development, run `python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8765 --reload --reload-dir backend`.
-The SQLite database defaults to `backend/data/localloop.sqlite3`. Set `LOCALLOOP_DATABASE_PATH` to override its location.
-Startup initializes a fresh SQLite database, but never silently migrates an existing older database. Use the explicit migration CLI below before restarting against legacy data.
-The catalog is empty until event data is added.
+## Identitas dan pembagian tanggung jawab
 
-Organizers can create drafts with `POST /api/events` and publish them using
-`POST /api/events/{event_id}/publish`. Only an account-backed organizer identity
-can use these routes; only the event owner can publish or check participants in.
+| Informasi | Keterangan |
+| --- | --- |
+| Nama proyek | LocalLoop |
+| Mata kuliah | II3160 Teknologi Sistem Terintegrasi × II3140 Pengembangan Aplikasi Web & Mobile |
+| Institusi / kelas | Institut Teknologi Bandung / K01 |
+| Anggota A (backend, API, deployment) | Ellaine Juvina (NIM 18224071) |
+| Anggota B (aplikasi mobile, UI, pengujian aplikasi) | Keira Amelie Hanayesha (NIM 18224003) |
+| Repositori sumber | https://github.com/aucloire/LocalLoop |
+| Kontak teknis mitra | **[Isi kanal atau kontak tim yang disepakati]** |
 
-## Authentication foundation
+## Pengguna dan fitur
 
-`GET /api/auth/me` verifies an HS256 JWT and returns the subject and role.
-The token must contain `sub` (1–64 characters), `role` (`participant` or
-`organizer`), `iat`, `exp`, `iss` (`localloop`), and `aud` (`localloop-api`).
-Signatures, expiration, issuer, and audience are verified; credentials and
-identity must never be accepted from request body fields.
+**Peserta (`participant`)** dapat membuat akun, login, mencari kegiatan terpublikasi, mendaftar, membatalkan pendaftaran, melihat riwayat *My Events*, mengelola penawaran kursi daftar tunggu, memberi konfirmasi kehadiran (`attending`, `not_attending`, atau `unsure`), serta membaca notifikasi miliknya sendiri. Jawaban pertanyaan minat dapat dihapus melalui API.
 
-Configure `LOCALLOOP_JWT_SECRET` to a random secret of at least 32 UTF-8 bytes
-before making authenticated requests. For example, generate one locally with
-`python -c "import secrets; print(secrets.token_urlsafe(48))"` and store it in
-your environment or a private secrets file, **not** in Git. Without a configured
-secret, authenticated requests fail closed with HTTP 503; public routes still work.
+**Penyelenggara (`organizer`)** dapat membuat dan mengubah draf kegiatan, menerbitkan atau membatalkan kegiatan miliknya, membaca daftar peserta, melakukan *check-in*, mengirim pengingat konfirmasi, dan melihat statistik serta bukti kehadiran teragregasi.
 
-## Account registration and login
+Setiap akun memilih **tepat satu peran** ketika mendaftar. Peran tidak bisa diganti melalui API publik. Penyelenggara hanya berhak mengelola kegiatan yang dimilikinya. Kegiatan berstatus draf atau dibatalkan tidak muncul pada katalog publik.
 
-`POST /api/auth/register` creates participant accounts with normalized email
-addresses and salted Argon2id password hashes. Passwords must contain 12–128
-characters. The response never includes password hashes. A signup can select
-`role: "participant"` or `role: "organizer"`; the API defaults to participant
-for legacy clients. Account registration supports selecting exactly one role.
-Each account has exactly one role, and it cannot be switched via the Profile UI
-or public HTTP API. Organizer accounts may manage **only their own events**;
-there is no multi-role membership or self-promotion of existing accounts.
+Fitur backend yang tersedia antara lain:
 
-`POST /api/auth/login` accepts an email and password and returns a one-hour JWT
-(`access_token`, `token_type`, `expires_in`). The token can be sent as
-`Authorization: Bearer <token>` to `GET /api/auth/me`. Login requires the
-server-only `LOCALLOOP_JWT_SECRET` described above; never embed it in Expo.
+- Katalog kegiatan dengan pencarian dan filter kategori, format, lokasi, serta waktu.
+- Pengelolaan kapasitas, daftar tunggu, penawaran kursi, dan pendaftaran yang konsisten secara transaksional.
+- Konfirmasi kehadiran, *check-in*, kotak masuk notifikasi, dan pengingat di dalam aplikasi.
+- Profil akun, riwayat peserta, dashboard penyelenggara, dan ringkasan partisipasi.
+- Pertanyaan minat opsional, persetujuan pemrosesan jawaban, dan laporan agregat dengan penyembunyian kelompok kecil.
+- Katalog mitra hanya-baca yang dilindungi `X-API-Key`.
+- Koordinat kegiatan opsional dan layanan integrasi konteks lingkungan AERIVA yang diuji menggunakan *mock*.
 
-Email verification, password reset, and token revocation are not yet
-implemented. The SQLite-backed request limiter below provides basic abuse
-protection; add complementary reverse-proxy/edge limits before public exposure.
-The base JWT verification layer is stateless; participant registration and
-cancellation now require matching live account records. Organizer write routes also require a matching current account role.
+**Antarmuka mobile Expo belum tersedia pada repositori ini.** Petunjuk penggunaan saat ini berfokus pada API dan Swagger UI; cara memakai aplikasi melalui layar akan dilengkapi setelah aplikasi benar-benar dapat dijalankan.
 
-## Authentication rate limiting
+## Arsitektur sistem
 
-Public endpoints use durable fixed-window counters stored in SQLite:
+### Komponen yang tersedia dalam kode
 
-- `POST /api/auth/register`: 10 valid requests per client address per 30 minutes.
-- `POST /api/auth/login`: 30 valid requests per client address per 10 minutes,
-  and 10 per normalized email address per 15 minutes. Both limits must allow
-  the request. Successful logins also count; failed logins count.
+```text
+Klien HTTP / Swagger UI
+          |
+          v
+LocalLoop Core API (FastAPI)
+    |             |
+    |             +-- API publik untuk AERIVA / CourtSlot (X-API-Key)
+    +-- SQLite (akun, kegiatan, partisipasi, notifikasi, laporan)
 
-Requests exceeding a limit return HTTP 429, a flat `RATE_LIMITED` response,
-and `Retry-After` (seconds). IP and email identifiers are SHA-256 hashed with
-separate namespaces before storage; raw addresses and emails are not saved in
-the counters. Expired buckets are cleaned on later authentication attempts.
-Requests failing body validation (HTTP 422) are not counted. This limiter
-provides basic protection, not distributed-attack prevention: add limits at the
-edge/reverse proxy and secure the proxy trust configuration before deployment.
-
-Client identity comes from the ASGI connection address, not an untrusted
-`X-Forwarded-For` request header. Behind a reverse proxy, configure the server
-to trust forwarded headers **only from known proxy IPs**; otherwise clients may
-share a bucket or spoof their addresses. A shared public IP (such as a campus
-network) also shares its per-address counter.
-
-## Trusted organizer provisioning
-
-The public registration route also permits organizer signup. The older trusted
-CLI is optional for provisioning an organizer without HTTP. Run the
-interactive local CLI from the repository root against the **same SQLite file**
-used by FastAPI (stop the local API while provisioning):
-
-```powershell
-Push-Location backend
-.\.venv\Scripts\python.exe -m app.cli.provision_organizer --database data/localloop.sqlite3 --email organizer@example.com
-Pop-Location
+Layanan integrasi LocalLoop (FastAPI; proses terpisah di luar STB)
+    |-- membaca metadata kegiatan publik dari LocalLoop Core API
+    +-- mengonsumsi API assessment / recommendations AERIVA
+        (pengujian saat ini menggunakan mock HTTP)
 ```
 
-The CLI prompts for a password without displaying it. It cannot promote an
-existing participant or overwrite an existing user; duplicate emails are
-rejected. Do not expose this CLI as an HTTP endpoint or run it with an
-untrusted database path. Use the organizer's email and password with the
-existing `/api/auth/login` endpoint to obtain their JWT. For another database,
-pass its explicit path in `--database`.
+Backend menggunakan pola modular dengan pemisahan `api/`, `application/`, `domain/`, dan `infrastructure/`. Database SQLite menggunakan migrasi skema berversi, bukan perubahan otomatis terhadap database lama saat aplikasi dimulai.
 
-The account-backed organizer authorization dependency checks both the JWT role
-and the current database account, rejecting deleted or mismatched accounts.
+### Teknologi utama
 
-## Participant registration HTTP API
+| Komponen | Teknologi |
+| --- | --- |
+| API inti | Python 3.11+, FastAPI, Pydantic, SQLAlchemy, SQLite |
+| Autentikasi dan keamanan | JWT HS256, Argon2id, pembatasan percobaan autentikasi |
+| Layanan integrasi | Python, FastAPI, `httpx` |
+| Pengujian dan CI | Pytest, GitHub Actions, OpenAPI |
+| Mobile yang direncanakan | React Native / Expo |
+| Deployment yang direncanakan | Docker Compose, Nginx, Cloudflare Tunnel, STB Armbian |
 
-Authenticated participant accounts can register for published events with
-`POST /api/events/{event_id}/registrations` using a JSON body such as
-`{"join_waitlist": true}`. Omit the flag or set it to false to request a
-confirmed seat only. The response contains the registration ID, event ID,
-and `confirmed` or `waitlisted` status.
+### Arsitektur deployment yang direncanakan
 
-`DELETE /api/events/{event_id}/registrations/me` cancels the authenticated
-participant's active registration. Repeated cancellation returns 204 if a
-previous cancelled registration exists. Both routes derive the user ID from
-a verified JWT and check its matching account and role in the database;
-clients cannot specify another participant's identity.
+```text
+Aplikasi Expo / konsumen API
+             |
+       HTTPS publik
+             |
+      Cloudflare Tunnel
+             |
+     Nginx (gateway)             <- kontainer di STB LocalLoop
+             |
+   LocalLoop Core API            <- kontainer di STB LocalLoop
+             |
+    Volume SQLite persisten
 
-`PATCH /api/events/{event_id}/reconfirmation/me` records the confirmed
-participant's attendance intention (`attending`, `not_attending`, or `unsure`).
-It never cancels the registration, including for `not_attending` and unanswered
-responses. Repeated identical responses are idempotent.
+Layanan integrasi LocalLoop       <- di luar STB
+    |-- LocalLoop Core API
+    +-- AERIVA Core API
 
-`GET /api/waitlist-offers/me` returns the authenticated participant's
-unexpired pending offers, each containing an offer ID, event ID, pending status,
-and UTC expiry time. Only the caller's offers are visible. This read-only query
-does not expire old offers or allocate new ones; those state transitions happen
-in existing participation operations. It can return `{"items": []}` when
-there are no pending offers.
+CourtSlot API                     <- integrasi setelah kontrak dikonfirmasi
+```
 
-`POST /api/waitlist-offers/{offer_id}/accept` accepts an unexpired seat offer
-owned by the authenticated participant. Other participants receive 404 without
-revealing the offer's ownership; expired or unavailable offers return 409.
-Both routes use account-backed JWT authentication.
+Docker Compose, gateway Nginx, tunnel, dan aplikasi Expo **belum dibuat/di-deploy** pada versi repositori yang diperiksa. Layanan integrasi tidak boleh diletakkan di STB bersama layanan inti. Konfigurasi deployment nantinya harus mengisolasi LocalLoop dari aplikasi lain pada STB serta menetapkan batas CPU/memori dan penyimpanan persisten.
 
-Organizer check-in is available via `POST /api/events/{event_id}/checkins`
-with a `participant_id` in the body. Only the owning organizer can check in
-confirmed participants; duplicate check-ins are idempotent.
+## Struktur repositori
 
-## SQLite schema migrations
+```text
+LocalLoop/
+├── .env.example                # Contoh variabel lingkungan; tanpa rahasia
+├── .github/workflows/          # Pengujian CI
+├── backend/
+│   ├── app/api/                # Endpoint HTTP
+│   ├── app/application/        # Aturan proses bisnis
+│   ├── app/domain/             # Model dan entitas
+│   ├── app/infrastructure/     # Database, autentikasi, migrasi
+│   ├── app/cli/                # Utilitas migrasi dan pembuatan akun
+│   └── tests/                  # Pengujian backend
+├── integration/
+│   ├── localloop_context/      # Adapter HTTP AERIVA dan endpoint konteks
+│   ├── tests/                  # Pengujian dengan mock jaringan
+│   └── README.md               # Petunjuk khusus layanan integrasi
+├── docs/
+│   ├── api/openapi.yaml        # Kontrak OpenAPI statis
+│   ├── integrations/           # Panduan API untuk dan dari mitra
+│   ├── audience/               # Privasi dan ringkasan audiens
+│   └── notifications/          # Perilaku notifikasi
+└── README.md
+```
 
-The database tracks its schema version in `schema_migrations`. An empty new
-local database is initialized automatically; an existing pre-migration database
-**must be upgraded explicitly**. LocalLoop will refuse to start against an
-unversioned or incompatible database rather than silently altering it.
+Folder aplikasi mobile dan infrastruktur Docker belum ada; karena itu tidak dicantumkan sebagai struktur yang sudah tersedia.
 
-Stop Uvicorn and any other process using the SQLite file, then **back up your
-existing database** before upgrading. For the default local database on Windows
-PowerShell, run these commands from the repository root:
+## Persyaratan dan instalasi
+
+- Python **3.11 atau lebih baru**, `pip`, dan Git.
+- PowerShell untuk perintah Windows berikut; pengguna Linux/macOS dapat menggunakan perintah Python dan aktivasi *virtual environment* yang setara.
+- Port lokal `8765` untuk API inti dan `8780` untuk layanan integrasi, bila kedua layanan dijalankan.
+- Docker **tidak diperlukan** untuk menjalankan pengembangan lokal saat ini.
+
+Dari direktori akar repositori di PowerShell:
+
+```powershell
+# Ambil kode (lewati baris ini bila repositori sudah ada secara lokal)
+git clone https://github.com/aucloire/LocalLoop.git
+cd LocalLoop
+
+# Buat lingkungan Python untuk pengembangan
+python -m venv backend/.venv
+
+# Pasang backend, integrasi, dan dependensi pengujian
+.\backend\.venv\Scripts\python.exe -m pip install -e "./backend[dev]" -e "./integration[dev]"
+
+# Salin contoh konfigurasi; jangan timpa .env yang sudah digunakan
+Copy-Item .env.example .env
+```
+
+Repositori dapat bersifat privat; pengguna yang ingin melakukan `git clone` memerlukan izin akses GitHub. Jika `.env` sudah ada, **jangan** menjalankan `Copy-Item` yang menimpanya.
+
+## Konfigurasi dan keamanan kredensial
+
+Edit `.env` setelah disalin. Contoh nama variabel (nilai kredensial sengaja dikosongkan):
+
+| Variabel | Penggunaan |
+| --- | --- |
+| `LOCALLOOP_DATABASE_PATH` | Lokasi berkas database SQLite; contoh `backend/data/localloop.sqlite3` |
+| `LOCALLOOP_JWT_SECRET` | Kunci rahasia untuk JWT pengguna; minimal 32 byte UTF-8 |
+| `LOCALLOOP_PARTNER_AERIVA_API_KEY` | **Kunci masuk**: AERIVA memanggil katalog LocalLoop |
+| `LOCALLOOP_PARTNER_COURTSLOT_API_KEY` | **Kunci masuk**: CourtSlot memanggil katalog LocalLoop |
+| `LOCALLOOP_API_BASE_URL` | URL sumber katalog untuk layanan integrasi; saat lokal gunakan `http://127.0.0.1:8765` |
+| `AERIVA_BASE_URL` | URL AERIVA; target `https://aeriva.stei.site` |
+| `LOCALLOOP_AERIVA_API_KEY` | **Kunci keluar** yang diterbitkan AERIVA agar LocalLoop dapat memanggil API AERIVA |
+
+Untuk menghasilkan nilai acak, jalankan perintah berikut **secara terpisah untuk setiap kunci** dan salin hasilnya ke `.env`:
+
+```powershell
+.\backend\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+`LOCALLOOP_JWT_SECRET` diperlukan untuk autentikasi pengguna. Dua kunci mitra masuk harus unik dan kuat; jika mitra belum memakai katalog, nilainya boleh dikosongkan sehingga akses mitra tetap tertutup. Jangan mengisi `LOCALLOOP_AERIVA_API_KEY` dengan kunci yang Anda buat untuk AERIVA: kunci keluar **harus diterbitkan oleh AERIVA**.
+
+**Penting:** FastAPI tidak otomatis memuat `.env`. Untuk mengisi variabel proses dari berkas `.env` pada sesi PowerShell saat ini:
+
+```powershell
+Get-Content .env | ForEach-Object {
+    if ($_ -match '^([A-Z][A-Z0-9_]*)=(.*)$') {
+        [Environment]::SetEnvironmentVariable($matches[1], $matches[2], 'Process')
+    }
+}
+```
+
+Jalankan kembali perintah tersebut di terminal baru. Jangan mengunggah `.env`, JWT secret, API key, token tunnel, atau database berisi data nyata. Periksa pengabaian Git dengan `git check-ignore .env`. API key antarkelompok dibagikan secara privat setelah layanan HTTPS dapat diuji, bukan disematkan pada aplikasi Expo.
+
+## Menjalankan layanan dan menggunakan LocalLoop
+
+### Menghidupkan API inti
+
+Dari akar repositori, setelah variabel lingkungan dimuat:
+
+```powershell
+.\backend\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8765 --reload --reload-dir backend
+```
+
+Buka **http://127.0.0.1:8765/docs** untuk Swagger UI, **http://127.0.0.1:8765/openapi.json** untuk kontrak OpenAPI yang dihasilkan dari aplikasi, atau panggil `GET http://127.0.0.1:8765/api/health` (respons `{"status":"ok"}`). Katalog `GET /api/events` awalnya kosong sampai penyelenggara menerbitkan kegiatan.
+
+### Menggunakan akun dan kegiatan melalui API
+
+1. Daftarkan akun dengan `POST /api/auth/register`. Pilih salah satu peran `participant` atau `organizer`; setiap akun hanya memiliki satu peran.
+2. Login melalui `POST /api/auth/login` untuk memperoleh `access_token` (berlaku satu jam). Gunakan header `Authorization: Bearer <token>` untuk endpoint privat.
+3. Akun `organizer` membuat draf kegiatan melalui `POST /api/events` dan menerbitkannya melalui `POST /api/events/{event_id}/publish`.
+4. Akun `participant` membuka `GET /api/events`, lalu mendaftar melalui `POST /api/events/{event_id}/registrations`.
+5. Peserta memeriksa `GET /api/registrations/me`, daftar tunggu, konfirmasi kehadiran, dan notifikasi. Penyelenggara memeriksa dashboard, daftar peserta, serta ringkasan dan bukti kehadiran.
+
+Contoh request berikut memakai alamat lokal dan **data ilustrasi**. Gunakan password yang berbeda dan kuat untuk akun nyata.
+
+**Daftar sebagai peserta**
+
+```http
+POST /api/auth/register HTTP/1.1
+Host: 127.0.0.1:8765
+Content-Type: application/json
+
+{"email":"peserta@example.com","password":"GantiPasswordKuat123!","role":"participant","full_name":"Peserta Contoh"}
+```
+
+**Login**
+
+```http
+POST /api/auth/login HTTP/1.1
+Host: 127.0.0.1:8765
+Content-Type: application/json
+
+{"email":"peserta@example.com","password":"GantiPasswordKuat123!"}
+```
+
+Contoh respons login: `{"access_token":"<TOKEN_JWT>","token_type":"bearer","expires_in":3600}`. Nilai token hanya contoh penanda, bukan token yang dapat digunakan.
+
+**Mencari kegiatan**
+
+```http
+GET /api/events?category=Sports&event_format=in_person HTTP/1.1
+Host: 127.0.0.1:8765
+```
+
+**Mendaftar kegiatan yang telah diterbitkan**
+
+```http
+POST /api/events/7/registrations HTTP/1.1
+Host: 127.0.0.1:8765
+Authorization: Bearer <TOKEN_PESERTA>
+Content-Type: application/json
+
+{"join_waitlist":true}
+```
+
+**Membaca katalog sebagai mitra**
+
+```http
+GET /api/public/events?category=Sports HTTP/1.1
+Host: 127.0.0.1:8765
+X-API-Key: <KUNCI_MITRA_LOCALLOOP>
+```
+
+ID kegiatan `7`, pengguna contoh, dan seluruh token dalam contoh di atas **bukan data produksi**. Gunakan ID dari respons API dan kredensial yang sesuai.
+
+### Menjalankan layanan konteks lingkungan
+
+Layanan ini dijalankan **sebagai proses terpisah di luar STB**. Dengan API inti sudah hidup pada port `8765`, gunakan terminal kedua:
+
+```powershell
+$env:LOCALLOOP_API_BASE_URL = "http://127.0.0.1:8765"
+$env:AERIVA_BASE_URL = "https://aeriva.stei.site"
+# LOCALLOOP_AERIVA_API_KEY hanya diisi setelah menerima kunci asli dari AERIVA
+.\backend\.venv\Scripts\python.exe -m uvicorn localloop_context.main:app --app-dir integration --host 127.0.0.1 --port 8780
+```
+
+Endpoint lokalnya adalah `GET /api/context/health`, `GET /api/context/events/{event_id}/assessment`, dan `GET /api/context/events/{event_id}/recommendations` pada port `8780`. Jika lokasi atau waktu tidak lengkap, kunci AERIVA tidak tersedia, atau layanan AERIVA tidak dapat dipakai, respons menjelaskan keadaan `not_applicable`, `insufficient_data`, atau `unavailable` tanpa menggagalkan pendaftaran. **Jangan membuka layanan konteks ini secara publik tanpa autentikasi dan kontrol akses tambahan.**
+
+## Daftar endpoint API
+
+Semua path berikut relatif terhadap API inti (`http://127.0.0.1:8765` secara lokal). Daftar lengkap parameter dan respons dapat dilihat di **`/docs`**, **`/openapi.json`**, dan [`docs/api/openapi.yaml`](docs/api/openapi.yaml).
+
+### Kesehatan layanan, katalog, dan akun
+
+| Metode | Endpoint | Keterangan / akses |
+| --- | --- | --- |
+| `GET` | `/api/health` | Status API; publik |
+| `GET` | `/api/events` | Daftar kegiatan terpublikasi; publik |
+| `GET` | `/api/events/{event_id}` | Detail kegiatan terpublikasi; publik |
+| `POST` | `/api/auth/register` | Daftar akun peserta atau penyelenggara |
+| `POST` | `/api/auth/login` | Login dan memperoleh JWT |
+| `GET` | `/api/auth/me` | Identitas dari JWT |
+| `GET` | `/api/users/me` | Profil akun saat ini |
+| `PATCH` | `/api/users/me` | Ubah nama lengkap akun |
+
+### Kegiatan dan penyelenggara
+
+| Metode | Endpoint | Keterangan / akses |
+| --- | --- | --- |
+| `POST` | `/api/events` | Membuat draf; penyelenggara |
+| `PATCH` | `/api/events/{event_id}` | Mengubah draf milik sendiri |
+| `POST` | `/api/events/{event_id}/publish` | Menerbitkan kegiatan milik sendiri |
+| `POST` | `/api/events/{event_id}/cancel` | Membatalkan kegiatan milik sendiri |
+| `GET` | `/api/organizer/events` | Daftar kegiatan milik penyelenggara |
+| `GET` | `/api/organizer/events/{event_id}` | Detail kegiatan sendiri, termasuk draf |
+| `GET` | `/api/organizer/dashboard` | Ringkasan dashboard sendiri |
+| `GET` | `/api/events/{event_id}/participants` | Daftar peserta; hanya pemilik kegiatan |
+| `GET` | `/api/events/{event_id}/participation-summary` | Kapasitas dan statistik operasional |
+| `POST` | `/api/events/{event_id}/checkins` | Catat *check-in* peserta; hanya pemilik kegiatan |
+| `POST` | `/api/events/{event_id}/reconfirmation-reminders` | Kirim pengingat di dalam aplikasi |
+
+### Partisipasi dan notifikasi
+
+| Metode | Endpoint | Keterangan / akses |
+| --- | --- | --- |
+| `POST` | `/api/events/{event_id}/registrations` | Pendaftaran peserta |
+| `DELETE` | `/api/events/{event_id}/registrations/me` | Batalkan pendaftaran sendiri |
+| `PATCH` | `/api/events/{event_id}/reconfirmation/me` | Konfirmasi niat hadir |
+| `GET` | `/api/waitlist-offers/me` | Penawaran kursi sendiri |
+| `POST` | `/api/waitlist-offers/{offer_id}/accept` | Terima penawaran kursi |
+| `GET` | `/api/registrations/me` | Riwayat pendaftaran sendiri |
+| `GET` | `/api/registrations/me/{registration_id}` | Detail pendaftaran sendiri |
+| `GET` | `/api/notifications/me` | Kotak masuk notifikasi sendiri |
+| `PATCH` | `/api/notifications/me/{notification_id}/read` | Tandai notifikasi telah dibaca |
+
+### Minat dan pelaporan audiens
+
+| Metode | Endpoint | Keterangan / akses |
+| --- | --- | --- |
+| `POST` | `/api/events/{event_id}/interest-questions` | Tambah pertanyaan minat pada draf sendiri |
+| `GET` | `/api/events/{event_id}/interest-questions` | Pertanyaan pada kegiatan terpublikasi |
+| `GET` | `/api/organizer/events/{event_id}/interest-questions` | Pertanyaan pada draf sendiri |
+| `DELETE` | `/api/registrations/me/{registration_id}/interest-answers` | Hapus jawaban minat sendiri |
+| `GET` | `/api/events/{event_id}/audience-summary` | Ringkasan audiens; pemilik kegiatan |
+| `GET` | `/api/events/{event_id}/audience-evidence` | Bukti agregat; pemilik kegiatan |
+
+### Katalog untuk mitra
+
+| Metode | Endpoint | Keterangan / akses |
+| --- | --- | --- |
+| `GET` | `/api/public/events` | Daftar kegiatan terpublikasi; wajib `X-API-Key` |
+| `GET` | `/api/public/events/{event_id}` | Detail kegiatan; wajib `X-API-Key` |
+
+Endpoint daftar mitra mendukung `q`, `category`, `event_format`, `location`, `starts_from`, dan `starts_before`. Semua filter digabung dengan AND; waktu memakai ISO 8601 dengan zona waktu. Respons daftar berbentuk `{"items":[...]}`, sedangkan respons detail berupa satu objek. Field opsional yang tidak ada dapat dihilangkan; informasi akun dan pendaftaran **tidak diekspos**.
+
+## Autentikasi, hak akses, dan kode respons
+
+**JWT** dipakai oleh peserta/penyelenggara melalui `Authorization: Bearer <token>` setelah login. Token ditandatangani dengan `LOCALLOOP_JWT_SECRET`; hak akses memeriksa peran akun aktif dan kepemilikan kegiatan. Password akun disimpan menggunakan hash Argon2id.
+
+**API key** dipakai oleh konsumen server antarkelompok melalui `X-API-Key`. LocalLoop membuat kunci berbeda untuk AERIVA dan CourtSlot. Kunci untuk mengakses AERIVA dari LocalLoop merupakan kredensial yang berbeda dan diterbitkan oleh AERIVA.
+
+| Status HTTP | Penggunaan umum |
+| --- | --- |
+| `200` / `201` / `204` | Berhasil; `201` untuk pembuatan tertentu, `204` untuk operasi tanpa isi respons |
+| `400` | Request/operasi tidak valid pada aturan tertentu |
+| `401` | JWT atau API key tidak ada/tidak valid |
+| `403` | Peran atau kepemilikan tidak memenuhi syarat |
+| `404` | Sumber daya tidak ditemukan atau sengaja disembunyikan dari pemanggil |
+| `409` | Konflik aturan bisnis, misalnya penawaran kedaluwarsa |
+| `422` | Validasi parameter/body gagal |
+| `429` | Batas percobaan autentikasi terlampaui; dapat menyertakan `Retry-After` |
+| `503` | Autentikasi/konfigurasi mitra tidak tersedia |
+
+Respons error aplikasi pada banyak endpoint menggunakan bentuk `{"code":"...","message":"..."}`; kesalahan validasi HTTP 422 mengikuti format FastAPI. Contoh katalog mitra: `401 INVALID_API_KEY`, `404 EVENT_NOT_FOUND`, dan `503 PARTNER_AUTH_UNAVAILABLE`.
+
+Untuk mendapatkan akses mitra: hubungi tim LocalLoop melalui kanal komunikasi antarkelompok, minta kunci khusus kelompok, lalu gunakan header `X-API-Key` melalui HTTPS. **Belum ada layanan distribusi kunci otomatis atau alamat HTTPS yang telah diverifikasi online.** Detail kontrak untuk pemakai eksternal: [`docs/integrations/partner-catalog.md`](docs/integrations/partner-catalog.md).
+
+Pembatasan yang **sudah diterapkan** adalah limit pendaftaran/login tertentu berbasis SQLite. Kebijakan lintas mitra 60 request/menit per API key berasal dari rancangan bersama AERIVA dan **belum ditegakkan oleh katalog LocalLoop**. Jangan mengasumsikan kuota tersebut sudah aktif pada server.
+
+## Integrasi AERIVA dan CourtSlot
+
+### AERIVA — informasi lingkungan
+
+Kontrak target AERIVA v1.0.0 menyediakan:
+
+- `GET https://aeriva.stei.site/api/v1/environment/assessment`
+- `GET https://aeriva.stei.site/api/v1/environment/recommendations`
+
+Kedua request membutuhkan `lat`, `lon`, `start`, dan `end`; koordinat WGS84 dan waktu berzona. Event LocalLoop dapat menyimpan pasangan `latitude`/`longitude` opsional dan `venue_type` (`indoor`, `outdoor`, `mixed`, `unknown`). Layanan konteks hanya mengirim metadata kegiatan yang diperlukan, bukan identitas peserta, jawaban minat, atau JWT.
+
+Adapter mengikuti anggaran request 10 detik, satu percobaan ulang GET untuk gangguan tertentu, penanganan 429/`Retry-After`, dan cache maksimum 5 menit (atau lebih singkat bila sumber menetapkan kedaluwarsa). Ketidaktersediaan data tidak diterjemahkan menjadi kondisi lingkungan yang aman. **Pengujian HTTP saat ini memakai mock**, karena AERIVA belum menyediakan endpoint produksi dan kunci untuk pengujian ujung-ke-ujung.
+
+### CourtSlot — fasilitas dan ketersediaan
+
+CourtSlot merupakan mitra untuk katalog fasilitas dan informasi ketersediaan agregat. **Adapter CourtSlot belum diimplementasikan**, dan endpoint atau respons aktualnya belum dikonfirmasi langsung oleh tim CourtSlot. Ketersediaan fasilitas bukan bukti reservasi; LocalLoop tidak otomatis memesan fasilitas atau mengubah pendaftaran berdasarkan data lingkungan.
+
+Integrasi yang memakai dua layanan kelompok lain secara nyata pada aplikasi mobile, bukti pemanggilan, dan video demonstrasi harus dilengkapi saat layanan serta aplikasinya tersedia. Lihat [`docs/integrations/consuming-partner-apis.md`](docs/integrations/consuming-partner-apis.md) dan [`integration/README.md`](integration/README.md).
+
+## Database dan pengujian
+
+Database lokal menggunakan **SQLite** dan transaksi untuk melindungi kapasitas, pendaftaran, daftar tunggu, serta perubahan status. Skema terbaru pada kode saat dokumen ini disusun adalah **versi 7**. Database baru dapat dibuat pada startup; database lama **tidak dimigrasikan otomatis**.
+
+Sebelum memigrasikan database yang sudah ada, hentikan server, lakukan pencadangan file yang benar, dan jalankan perintah berikut dari akar repositori:
 
 ```powershell
 $database = ".\backend\data\localloop.sqlite3"
@@ -179,209 +423,63 @@ Push-Location backend
 Pop-Location
 ```
 
-If `LOCALLOOP_DATABASE_PATH` points somewhere else, **back up and migrate that
-exact file** instead. Never use the unrelated STB PocketBase database.
-The command performs SQLite DDL inside an explicit transaction; on failure it
-rolls back and does not stamp the schema as migrated. Running it again against
-a current database is safe. The `--check` option is read-only and exits with a
-failure if the database is missing or requires an upgrade.
+Jika menggunakan `LOCALLOOP_DATABASE_PATH` lain, cadangkan dan migrasikan **lokasi tersebut**, bukan database contoh. Jangan mengubah database PocketBase atau aplikasi lain pada STB. Pemeriksaan akhir seharusnya menyatakan `Schema is ready (version 7)`.
 
-Migrations reconcile legacy event columns, create application tables, and
-restore required indexes. Version 5 includes authentication rate limits, event
-metadata, account names, and consented interest responses. Existing event and
-participation data is preserved, but arbitrary manual schema changes or corrupt
-databases are not repaired. Verify a backup before upgrading persistent data.
-
-## API contract
-
-The draft HTTP API contract is in [`docs/api/openapi.yaml`](docs/api/openapi.yaml).
-Health, event discovery, account authentication, and participant registration
-and cancellation, reconfirmation, and offer acceptance operations are
-implemented. Organizer event creation, publication, and check-in routes are
-also implemented. The partner API-key catalog is implemented.
-
-## Event planning, catalog filters, and CI
-
-GitHub Actions runs the full backend test suite, API contract checks, and a
-SQLite migration smoke test on pull requests and pushes to `main`.
-Review `.github/workflows/backend-ci.yml` before requiring the CI check for PRs.
-No workflow deploys to the STB.
-
-Organizer event drafts now accept `category` (up to 64 characters), `description`
-(up to 2,000 characters), and optional offset-aware `registration_opens_at` /
-`registration_closes_at` fields. `PATCH /api/events/{id}` edits drafts owned by
-the authenticated organizer; published events are intentionally immutable through
-this endpoint to avoid silently changing booked participants' plans. `POST
-/api/events/{id}/cancel` requires a reason, cancels active registrations and
-pending seat offers atomically, and preserves all history and check-ins.
-Cancellation cannot be undone through the API.
-
-The public catalog includes the added category, description, format, UTC
-schedule, location, and registration-window details when available. `GET
-/api/events` accepts optional `q`, `category`, `event_format`, `location`,
-`starts_from`, and `starts_before` filters; time bounds are offset-aware
-RFC 3339 timestamps and use a half-open interval. The list remains unpaginated
-at MVP scale; add pagination before expecting large catalogs.
-
-`POST /api/events/{id}/registrations` now honors the configured registration
-window. A missing opening/closing timestamp imposes no bound. Reconfirmation,
-check-in, and waitlist acceptance retain their existing service rules.
-
-**Database upgrade:** Stop Uvicorn, back up the exact SQLite file currently in
-use, then run `python -m app.cli.migrate --database <path>` from `backend/`.
-`--check` must report the current schema version (7) before restarting. Existing databases
-are not silently migrated on startup. Do not modify unrelated STB databases.
-
-## Partner catalog API (Aeriva and CourtSlot)
-
-`GET /api/public/events` and `GET /api/public/events/{event_id}` expose only
-published, non-cancelled event catalog data to named partner services. The
-endpoints require an `X-API-Key` HTTP header, **not** a participant/organizer JWT.
-They support the same search filters and event response fields as their
-`/api/events` equivalents; no user accounts, participant IDs, individual
-registrations, interest responses, or check-ins are returned. These read-only
-endpoints do not require additional database tables.
-
-Set `LOCALLOOP_PARTNER_AERIVA_API_KEY` and
-`LOCALLOOP_PARTNER_COURTSLOT_API_KEY` to **different**, randomly generated
-secrets of at least 32 UTF-8 bytes. You can configure either team initially,
-but if both are configured they must be unique and strong. Missing or invalid
-request credentials return HTTP 401; missing/invalid server-side key
-configuration returns 503. Keys must never be committed to Git, put in a
-mobile app, sent in query parameters, or shared between teams. Rotate the
-team's server key to revoke its access. HTTPS is required before distributing
-keys to external teams.
-
-See [`docs/integrations/partner-catalog.md`](docs/integrations/partner-catalog.md)
-for the partner-facing API contract, request examples, and response semantics.
-
-## Account profiles, registration history, and organizer read APIs
-
-`POST /api/auth/register` now optionally accepts `full_name` (1–120 visible
-characters after trimming). Existing accounts have `null` names until set.
-`GET /api/users/me` returns the live account ID, email, display name and stored
-single role; `PATCH /api/users/me` accepts only `{ "full_name": "Your Name" }`
-or `null` to clear it. It cannot modify email or role. Unlike the legacy
-JWT-only `/api/auth/me`, the new profile checks the current database record.
-
-Participant-only:
-
-- `GET /api/registrations/me` — all own registrations, including cancelled history,
-  most recent first, and the event's status, reconfirmation and check-in info.
-- `GET /api/registrations/me/{registration_id}` — a single own registration;
-  other people's IDs return 404.
-
-Organizer-only:
-
-- `GET /api/organizer/events` — own draft, published and cancelled events.
-- `GET /api/organizer/events/{event_id}` — own event detail, including editable
-  draft fields, schedule, registration windows, and cancellation reason.
-- `GET /api/organizer/dashboard` — own event and participation counts.
-- `GET /api/events/{event_id}/participants` — own event roster with participant
-  IDs, optional names, registration states, reconfirmation and check-in; no emails.
-- `GET /api/events/{event_id}/participation-summary` — owner-only capacity,
-  registrations, pending offers, reconfirmation and attendance totals. This is
-  operational reporting, distinct from privacy-aggregated Audience Evidence.
-
-All read endpoints reject nonexistent/stale accounts and enforce the immutable
-single stored role. The event roster is not accessible through the public or
-partner catalog. Lists are currently unpaginated for the MVP.
-
-**Schema migration:** Stop the API, back up the exact SQLite file, and run the
-existing `app.cli.migrate --database <path>` command followed by `--check`.
-The expected schema version is **7**. Existing profiles are preserved; the
-`users.full_name` column is nullable. Old databases do not upgrade at startup.
-
-### Local environment file
-
-The repository now contains `.env.example` with **no actual credentials**.
-Copy it to an ignored `.env` file and replace blank secret values with long,
-random secrets. FastAPI deliberately does not auto-read `.env` files. For local
-PowerShell development, load simple unquoted `KEY=value` entries into the
-current process before starting Uvicorn:
+Untuk menjalankan pengujian dari akar repositori setelah dependensi terpasang:
 
 ```powershell
-Copy-Item .env.example .env  # first-time setup; edit .env before loading
-Get-Content .env | ForEach-Object {
-    if ($_ -match '^([A-Z][A-Z0-9_]*)=(.*)$') {
-        [Environment]::SetEnvironmentVariable($matches[1], $matches[2], 'Process')
-    }
-}
+.\backend\.venv\Scripts\python.exe -m pytest backend\tests integration\tests -q
 ```
 
-The same environment variable names are reserved for Docker Compose configuration.
-Never commit `.env`, real secrets, or a production database. Empty secret values
-do **not** enable authentication and must be replaced before API usage.
+Repositori memakai GitHub Actions untuk pengujian backend, migrasi, serta kontrak API. Pengujian integrasi AERIVA menggunakan respons jaringan tiruan; **hasil pengujian otomatis tidak sama dengan bukti deployment publik atau pengujian API mitra secara langsung**.
 
-## Audience Insights & Evidence
+## Deployment dan alamat layanan
 
-Organizers can add up to three immutable single-choice interest questions to an
-owned **draft** event using `POST /api/events/{event_id}/interest-questions`.
-Published questions can be read with `GET /api/events/{event_id}/interest-questions`,
-while own draft questions can be viewed through
-`GET /api/organizer/events/{event_id}/interest-questions`.
+| Komponen | Alamat target / status aktual |
+| --- | --- |
+| Kode sumber | https://github.com/aucloire/LocalLoop |
+| LocalLoop Core API lokal | `http://127.0.0.1:8765` (ketika dijalankan) |
+| Swagger UI lokal | `http://127.0.0.1:8765/docs` |
+| LocalLoop publik | `https://localloop.stei.fun` — **target, belum terverifikasi online** |
+| AERIVA publik | `https://aeriva.stei.site` — **target mitra, belum terverifikasi** |
+| CourtSlot publik | `https://courtslot.stei.fun` — **target mitra, belum terverifikasi** |
+| Layanan konteks lokal | `http://127.0.0.1:8780` (ketika dijalankan; jangan dipublikasikan tanpa proteksi) |
+| API Registry | **[Isi tautan entri LocalLoop setelah terdaftar]** |
+| Dokumentasi API | `docs/api/openapi.yaml`, `http://127.0.0.1:8765/openapi.json` setelah server lokal aktif |
 
-Participants may include `interest_consent: true` and optional `interest_answers`
-when registering. Registration without answers still works, and nonconsented or
-invalid answers are rejected atomically. Participants may permanently erase
-answers via `DELETE /api/registrations/me/{registration_id}/interest-answers`.
+Target infrastruktur TST adalah Core API dalam Docker dengan batas CPU/memori, gateway Nginx, penyimpanan SQLite persisten, dan Cloudflare Tunnel HTTPS pada STB K01. **Konfigurasi Docker dan tunnel belum ada di repositori saat dokumen ini dibuat**; tautan target tidak boleh digunakan sebagai bukti layanan sudah berjalan. Kunci dan token hanya disimpan pada konfigurasi privat.
 
-Organizers can access `GET /api/events/{event_id}/audience-summary` for
-registration trends, reconfirmation and attendance totals, and `GET
-/api/events/{event_id}/audience-evidence` for a **private** aggregated evidence
-response. These endpoints never expose individual interest responses. Counts
-for a question are fully suppressed when fewer than five consenting active
-registrations respond or any nonempty option group is smaller than five.
-Attendance rates and no-show counts are withheld until a published event ends.
-The separate Aeriva/CourtSlot partner catalog remains event-metadata-only.
+## Dokumentasi dan berkas pengumpulan
 
-Read [`docs/audience/insights-and-evidence.md`](docs/audience/insights-and-evidence.md)
-for request examples, field definitions, consent semantics, and privacy limits.
+Ketentuan Tugas Besar TST × PWAM (materi PDF tugas besar, halaman 20, 21, dan 26) membedakan berkas dokumentasi sebagai berikut:
 
-## In-app notifications and reconfirmation reminders
+| Berkas atau bukti | Tujuan |
+| --- | --- |
+| `README.md` | Halaman depan repositori dan petunjuk penggunaan sumber |
+| `README.pdf` | Dokumentasi API inti untuk TST: arsitektur, endpoint, memperoleh akses, dan contoh request |
+| `integration/README.txt` | Petunjuk layanan gabungan TST: arsitektur dan cara memakai integrasi; perlu disesuaikan dengan deployment akhirnya |
+| `docs/api/openapi.yaml` dan `/docs` | Kontrak teknis API dan Swagger UI |
+| URL microservice, API Registry, dan repositori | Tautan yang harus benar-benar aktif/terdaftar saat pengumpulan |
+| Repositori Expo, APK, laporan testing, dan video | Bukti pekerjaan mobile dan demonstrasi sistem, disiapkan terpisah |
 
-`GET /api/notifications/me` provides an account-private message inbox, with
-optional unread-only filtering and up to 100 results per request.
-`PATCH /api/notifications/me/{notification_id}/read` marks an owned message
-read, idempotently. Registrations, waitlist seat offers, offer acceptances,
-event cancellation, and check-in produce messages in the same transaction as
-the domain operation. An owner can use
-`POST /api/events/{event_id}/reconfirmation-reminders` to send one in-app
-reminder to each currently confirmed participant who has not reconfirmed.
-No SMS, email, mobile push delivery, or scheduled reminders are implemented.
+`README.md` menjadi **satu-satunya sumber isi** untuk `README.pdf`; `integration/README.md` menjadi sumber untuk `integration/README.txt`. Berkas hasil ekspor tidak ditulis ulang secara terpisah. Jika Markdown berubah, hasilkan ulang berkas pengumpulan dengan skrip berikut dari akar repositori (memerlukan Pandoc dan WeasyPrint):
 
-**Database upgrade:** The `notifications` table is introduced in schema version
-**6**. Stop the API, back up the active SQLite database, run the explicit
-migration CLI, then check schema readiness before restarting.
-See [`docs/notifications/inbox.md`](docs/notifications/inbox.md) for the
-request/response contract, privacy boundaries, and behavior details.
+```powershell
+.\scripts\ekspor-dokumentasi.ps1
+```
 
-## External context integrations
+Sebagai alternatif untuk `README.pdf`, gunakan fitur ekspor PDF dari penampil Markdown di editor dan pastikan seluruh tabel, kode, serta tautan terbaca. File PDF baru harus diperiksa sebelum dikumpulkan.
 
-The LocalLoop partner-facing catalog is implemented. Outbound Aeriva advisories
-and CourtSlot facility availability cannot yet be called because the partners'
-actual endpoints, authentication and response schemas have not been supplied.
-See [`docs/integrations/consuming-partner-apis.md`](docs/integrations/consuming-partner-apis.md)
-for the exact contract information needed. Do not represent placeholder or
-unconfigured integrations as live services.
+Ketentuan penugasan juga meminta penggunaan API dari sedikitnya dua kelompok lain secara nyata di aplikasi, penanganan gangguan, serta bukti pemanggilan. **Jangan mencantumkan screenshot, status online, akun demo, APK, atau video fiktif.**
 
-**Data storage:** Interest questions, consented answers, and privacy-safe
-reports use the database managed by `app.cli.migrate`. The current schema
-version is **5**; existing databases require an explicit migration and backup.
+## Batasan sistem
 
-## Event coordinates and environmental context
+- Expo/mobile UI, berkas APK, dan akun demo aplikasi belum tersedia.
+- Docker Compose, Nginx, tunnel STB, URL produksi, dan entri Registry belum dapat dinyatakan selesai.
+- API AERIVA belum diuji *end-to-end* dengan kredensial dan data nyata; CourtSlot belum memiliki adapter.
+- Layanan konteks pada port `8780` belum memiliki autentikasi untuk konsumen; gunakan secara lokal sampai aksesnya dilindungi.
+- Notifikasi saat ini hanya di dalam aplikasi; belum ada push, email, SMS, atau pengiriman terjadwal.
+- Katalog dan sebagian daftar operasional belum memakai paginasi untuk skala besar.
+- Tidak ada pemulihan password atau verifikasi email otomatis pada versi kode ini.
 
-Event drafts and organizer edits support optional WGS84 `latitude` and
-`longitude` together, with an optional `venue_type` (`indoor`, `outdoor`,
-`mixed`, `unknown`). Published event catalog responses expose these fields
-when present. Existing events without coordinates remain valid. SQLite schema
-version 7 adds these nullable columns; back up the active database and run the
-explicit migration with Uvicorn stopped before restarting the API.
-
-The separate `integration/` service fetches published LocalLoop event data and
-prepares server-side calls to AERIVA's environmental assessment and time-window
-recommendation endpoints. It runs outside the STB and preserves unavailable or
-insufficient-data results without blocking registrations. See
-[`integration/README.md`](integration/README.md) for API usage and configuration.
-The AERIVA service and credentials are not available yet; tests use mocked
-responses, not a live partner integration.
+Dokumentasi ini diperbarui mengikuti implementasi nyata. Sebelum pengumpulan, tim perlu melengkapi identitas anggota, kontak, entri Registry, alamat yang telah diuji, bukti integrasi dua mitra, petunjuk aplikasi Expo, dan tautan APK/video yang benar-benar tersedia.
