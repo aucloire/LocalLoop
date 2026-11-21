@@ -16,6 +16,8 @@ def test_contract_defines_health_and_participation_operations() -> None:
 
     expected = {
         "/api/health": "get",
+        "/api/auth/register": "post",
+        "/api/auth/login": "post",
         "/api/auth/me": "get",
         "/api/events": "get",
         "/api/events/{event_id}": "get",
@@ -31,6 +33,8 @@ def test_contract_defines_health_and_participation_operations() -> None:
         operation = contract["paths"][path][method]
         implemented_paths = {
             "/api/health",
+            "/api/auth/register",
+            "/api/auth/login",
             "/api/auth/me",
             "/api/events",
             "/api/events/{event_id}",
@@ -55,6 +59,8 @@ def test_auth_boundaries_are_documented() -> None:
     paths = load_contract()["paths"]
     assert "security" not in paths["/api/health"]["get"]
     assert "security" not in paths["/api/events"]["get"]
+    assert "security" not in paths["/api/auth/register"]["post"]
+    assert "security" not in paths["/api/auth/login"]["post"]
     assert paths["/api/auth/me"]["get"]["security"] == [{"bearerAuth": []}]
     assert paths["/api/public/events"]["get"]["security"] == [
         {"partnerApiKey": []}

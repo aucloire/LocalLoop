@@ -30,7 +30,7 @@ Only the core API and supporting infrastructure will run on the team's Armbian S
 
 ## Backend development
 
-The FastAPI backend exposes `GET /api/health`, `GET /api/events`, `GET /api/events/{event_id}`, and the authenticated `GET /api/auth/me`.
+The FastAPI backend exposes `GET /api/health`, `GET /api/events`, `GET /api/events/{event_id}`, `GET /api/auth/me`, `POST /api/auth/register`, and `POST /api/auth/login`.
 After installing the backend's development dependencies in a virtual environment, run tests from the repository root with `python -m pytest backend/tests`.
 
 For local API development, run `python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8765 --reload --reload-dir backend`.
@@ -54,16 +54,32 @@ before making authenticated requests. For example, generate one locally with
 your environment or a private secrets file, **not** in Git. Without a configured
 secret, authenticated requests fail closed with HTTP 503; public routes still work.
 
-This release only verifies externally issued tokens; user accounts, password
-handling, and the token-issuing login endpoint have not been implemented. Do
-not use hard-coded test tokens or publish the shared secret to the Expo client.
+## Account registration and login
+
+`POST /api/auth/register` creates participant accounts with normalized email
+addresses and salted Argon2id password hashes. Passwords must contain 12–128
+characters. The response never includes password hashes. Public clients cannot
+register organizer accounts; organizer provisioning is a separate trusted
+administrative operation that is not implemented yet.
+
+`POST /api/auth/login` accepts an email and password and returns a one-hour JWT
+(`access_token`, `token_type`, `expires_in`). The token can be sent as
+`Authorization: Bearer <token>` to `GET /api/auth/me`. Login requires the
+server-only `LOCALLOOP_JWT_SECRET` described above; never embed it in Expo.
+
+Rate limiting, email verification, password reset, and token revocation are not
+yet implemented. Protect public login and registration with appropriate rate
+limits before deploying to the internet. The existing JWT verification layer is
+stateless; account-backed authorization checks for future write routes will
+be developed separately.
+
 Organizer-only route dependencies are available for future authenticated
 write endpoints, which remain unavailable until fully wired.
 
 ## API contract
 
 The draft HTTP API contract is in [`docs/api/openapi.yaml`](docs/api/openapi.yaml).
-The health and event discovery GET operations are implemented; other operations are planned.
+The health, event discovery, and account authentication operations are implemented; participation and organizer-write operations remain planned.
 
 ## Status
 
