@@ -96,6 +96,9 @@ class OrganizerEvent(BaseModel):
     starts_at: datetime | None
     ends_at: datetime | None
     location: str | None
+    latitude: float | None
+    longitude: float | None
+    venue_type: Literal["indoor", "outdoor", "mixed", "unknown"] | None
 
     @field_validator("starts_at", "ends_at", "registration_opens_at", "registration_closes_at")
     @classmethod

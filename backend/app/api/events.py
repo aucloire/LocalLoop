@@ -27,6 +27,9 @@ class EventSummary(BaseModel):
     starts_at: datetime | None = None
     ends_at: datetime | None = None
     location: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    venue_type: Literal["indoor", "outdoor", "mixed", "unknown"] | None = None
     registration_opens_at: datetime | None = None
     registration_closes_at: datetime | None = None
 

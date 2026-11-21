@@ -1,22 +1,46 @@
 # Consuming Aeriva and CourtSlot from LocalLoop
 
 LocalLoop publishes a documented read-only event catalog to partners, but
-**consuming their services requires their actual API specifications**. The
-external HTTP adapters are **not implemented** in the notification code. Do not
-claim that Aeriva forecasts or CourtSlot availability are live until an actual
-request/response contract and end-to-end test exist.
+**consuming their services requires an implemented API and credentials**. The
+AERIVA HTTP adapter is prepared in a separate integration service against the
+AERIVA Integration Contract v1.0.0 (2026-11-22) and tested using mocked
+responses only. Its live forecasts and CourtSlot availability are **not yet
+verified**. Do not claim an end-to-end live integration before the partner
+services are deployed and successfully tested.
 
-## Aeriva information needed
+## AERIVA assessment and time-window advice
 
-- Public service **base URL** and exact advisory/forecast endpoint, HTTP method,
-  authentication and any rate limits.
-- Required parameters: coordinates or a place identifier, forecast date/time,
-  units and timezone conventions; forecast horizon.
-- Response sample and definitions of advisory values, freshness and error codes.
-- Whether date/time alternatives are offered, and how forecast-unavailable
-  dates should be distinguished from a service outage.
+The agreed integration contract describes target URLs
+`https://aeriva.stei.site/api/v1/environment/assessment` and
+`/api/v1/environment/recommendations`, each requiring the caller's AERIVA-
+issued `X-API-Key` and `lat`, `lon`, `start`, `end` (ISO 8601 with offset,
+start inclusive, end exclusive). AERIVA's target schema defines:
 
-## CourtSlot information needed
+- Assessment: `data_status` (`available`, `partial`, `unavailable`), per-period
+  `assessment_status` (`available`, `insufficient_data`), caution levels
+  (`good`, `moderate`, `caution`, `high_caution`) only when valid, and nullable
+  indicators with source, units and freshness.
+- Recommendations: `status` (`available` or `insufficient_data`) and optional
+  `recommended_period` with explanation `reasons`.
+- HTTP error body: `{"error":{"code":"...","message":"..."}}`; HTTP 422
+  `OUT_OF_FORECAST_RANGE` is distinct from HTTP 503 `SOURCE_UNAVAILABLE`.
+- Shared target usage: 60 requests/minute/key/service (not yet proven enforced),
+  10-second integrator request budget, at most one retry of transient GET
+  errors, maximum five-minute cache with shorter provider expiry honored.
+
+The adapter models these values but cannot verify real forecasts, actual
+freshness, operational quota, or key authorization until AERIVA is deployed.
+The AERIVA key for **outbound** calls is not LocalLoop's key for allowing AERIVA
+**inbound** catalog access.
+
+## CourtSlot service contract status
+
+AERIVA v1.0.0 proposes a facilities collection, individual facility details,
+and facility availability response, but the CourtSlot team has not independently
+confirmed that these endpoints are implemented. Do not treat the URLs from
+AERIVA as a published CourtSlot service contract.
+
+### CourtSlot information still needed
 
 - Public service **base URL**, facility catalog and slot availability endpoints,
   method, authentication and any rate limits.
@@ -36,6 +60,7 @@ records, interest answers, partner catalog API keys, or other PII.
 Adapters should enforce bounded timeouts, validate upstream response formats,
 cache eligible results briefly with a clear freshness timestamp, and return
 an explicit unavailable/unsupported state rather than breaking event creation
-or participation. Specific endpoints, authentication headers and response
-mappings will be implemented **from the received partner documentation**.
+or participation. The AERIVA endpoints, security header and response mappings are implemented
+with test doubles in `integration/`. The CourtSlot adapter will be implemented
+only after receiving CourtSlot's independently confirmed contract.
 External services must not be deployed on the shared STB as new consumers.

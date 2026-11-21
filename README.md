@@ -229,7 +229,7 @@ check-in, and waitlist acceptance retain their existing service rules.
 
 **Database upgrade:** Stop Uvicorn, back up the exact SQLite file currently in
 use, then run `python -m app.cli.migrate --database <path>` from `backend/`.
-`--check` must report schema version 6 before restarting. Existing databases
+`--check` must report the current schema version (7) before restarting. Existing databases
 are not silently migrated on startup. Do not modify unrelated STB databases.
 
 ## Partner catalog API (Aeriva and CourtSlot)
@@ -289,7 +289,7 @@ partner catalog. Lists are currently unpaginated for the MVP.
 
 **Schema migration:** Stop the API, back up the exact SQLite file, and run the
 existing `app.cli.migrate --database <path>` command followed by `--check`.
-The expected schema version is **6**. Existing profiles are preserved; the
+The expected schema version is **7**. Existing profiles are preserved; the
 `users.full_name` column is nullable. Old databases do not upgrade at startup.
 
 ### Local environment file
@@ -368,3 +368,20 @@ unconfigured integrations as live services.
 **Data storage:** Interest questions, consented answers, and privacy-safe
 reports use the database managed by `app.cli.migrate`. The current schema
 version is **5**; existing databases require an explicit migration and backup.
+
+## Event coordinates and environmental context
+
+Event drafts and organizer edits support optional WGS84 `latitude` and
+`longitude` together, with an optional `venue_type` (`indoor`, `outdoor`,
+`mixed`, `unknown`). Published event catalog responses expose these fields
+when present. Existing events without coordinates remain valid. SQLite schema
+version 7 adds these nullable columns; back up the active database and run the
+explicit migration with Uvicorn stopped before restarting the API.
+
+The separate `integration/` service fetches published LocalLoop event data and
+prepares server-side calls to AERIVA's environmental assessment and time-window
+recommendation endpoints. It runs outside the STB and preserves unavailable or
+insufficient-data results without blocking registrations. See
+[`integration/README.md`](integration/README.md) for API usage and configuration.
+The AERIVA service and credentials are not available yet; tests use mocked
+responses, not a live partner integration.

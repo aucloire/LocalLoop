@@ -35,6 +35,9 @@ class EventDraftRequest(BaseModel):
     starts_at: AwareDatetime | None = None
     ends_at: AwareDatetime | None = None
     location: str | None = Field(default=None, max_length=240)
+    latitude: float | None = Field(default=None, ge=-90, le=90, allow_inf_nan=False)
+    longitude: float | None = Field(default=None, ge=-180, le=180, allow_inf_nan=False)
+    venue_type: Literal["indoor", "outdoor", "mixed", "unknown"] | None = None
     category: str | None = Field(default=None, max_length=64)
     description: str | None = Field(default=None, max_length=2000)
     registration_opens_at: AwareDatetime | None = None
@@ -58,6 +61,9 @@ class EventUpdateRequest(BaseModel):
     starts_at: AwareDatetime | None = None
     ends_at: AwareDatetime | None = None
     location: str | None = Field(default=None, max_length=240)
+    latitude: float | None = Field(default=None, ge=-90, le=90, allow_inf_nan=False)
+    longitude: float | None = Field(default=None, ge=-180, le=180, allow_inf_nan=False)
+    venue_type: Literal["indoor", "outdoor", "mixed", "unknown"] | None = None
     category: str | None = Field(default=None, max_length=64)
     description: str | None = Field(default=None, max_length=2000)
     registration_opens_at: AwareDatetime | None = None
@@ -124,28 +130,34 @@ class CheckInResult(BaseModel):
     status_code=201,
     response_model=EventDraftResult,
     operation_id="create_event_draft",
-    responses={401: {"model": ApiError}, 403: {"model": ApiError}},
+    responses={401: {"model": ApiError}, 403: {"model": ApiError}, 409: {"model": ApiError}},
 )
 def create_organizer_event(
     body: EventDraftRequest,
     organizer: Annotated[Principal, Depends(require_organizer_account)],
     sessions: Annotated[sessionmaker[Session], Depends(get_sessions)],
-) -> EventDraftResult:
-    event_id = create_event_draft(
-        sessions,
-        organizer_id=organizer.user_id,
-        title=body.title,
-        capacity=body.capacity,
-        waitlist_enabled=body.waitlist_enabled,
-        event_format=body.event_format,
-        starts_at=body.starts_at,
-        ends_at=body.ends_at,
-        location=body.location,
-        category=body.category,
-        description=body.description,
-        registration_opens_at=body.registration_opens_at,
-        registration_closes_at=body.registration_closes_at,
-    )
+) -> EventDraftResult | JSONResponse:
+    try:
+        event_id = create_event_draft(
+            sessions,
+            organizer_id=organizer.user_id,
+            title=body.title,
+            capacity=body.capacity,
+            waitlist_enabled=body.waitlist_enabled,
+            event_format=body.event_format,
+            starts_at=body.starts_at,
+            ends_at=body.ends_at,
+            location=body.location,
+            latitude=body.latitude,
+            longitude=body.longitude,
+            venue_type=body.venue_type,
+            category=body.category,
+            description=body.description,
+            registration_opens_at=body.registration_opens_at,
+            registration_closes_at=body.registration_closes_at,
+        )
+    except ValueError:
+        return error_response(409, "EVENT_INVALID", "Event coordinates and fields are invalid")
     return EventDraftResult(id=event_id)
 
 
@@ -229,6 +241,8 @@ def update_organizer_event(
         return error_response(403, "FORBIDDEN", "Only the event organizer can update")
     except EventNotEditable:
         return error_response(409, "EVENT_NOT_EDITABLE", "Only draft events can be edited")
+    except ValueError:
+        return error_response(409, "EVENT_INVALID", "Event coordinates and fields are invalid")
     return EventUpdateResult()
 
 

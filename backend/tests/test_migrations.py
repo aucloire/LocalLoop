@@ -249,7 +249,7 @@ def test_cli_migrates_and_can_check_database(
 
     monkeypatch.setattr("sys.argv", ["migrate", "--database", str(database)])
     assert migrate_cli() == 0
-    assert "Upgraded: schema version 6" in capsys.readouterr().out
+    assert "Upgraded: schema version 7" in capsys.readouterr().out
     monkeypatch.setattr("sys.argv", ["migrate", "--database", str(database), "--check"])
     assert migrate_cli() == 0
     assert "ready" in capsys.readouterr().out

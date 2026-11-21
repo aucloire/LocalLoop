@@ -254,7 +254,7 @@ def test_v4_to_latest_migration_keeps_existing_users_and_events(tmp_path: Path):
     engine = create_sqlite_engine(database)
     try:
         assert migrate_database(engine)
-        assert CURRENT_SCHEMA_VERSION == 6
+        assert CURRENT_SCHEMA_VERSION == 7
         with engine.begin() as conn:
             conn.exec_driver_sql("INSERT INTO events (id,title,capacity,status,waitlist_enabled) VALUES (42,'Legacy event',5,'published',0)")
             conn.exec_driver_sql("INSERT INTO users (id,email,password_hash,role) VALUES ('legacy','legacy@example.com','hash','participant')")

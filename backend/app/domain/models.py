@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, Float, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -54,6 +54,10 @@ class Event(Base):
             "event_format IS NULL OR event_format IN ('in_person', 'online')",
             name="ck_events_format",
         ),
+        CheckConstraint("latitude IS NULL OR latitude BETWEEN -90 AND 90", name="ck_events_latitude"),
+        CheckConstraint("longitude IS NULL OR longitude BETWEEN -180 AND 180", name="ck_events_longitude"),
+        CheckConstraint("(latitude IS NULL) = (longitude IS NULL)", name="ck_events_coordinate_pair"),
+        CheckConstraint("venue_type IS NULL OR venue_type IN ('indoor', 'outdoor', 'mixed', 'unknown')", name="ck_events_venue_type"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -69,6 +73,9 @@ class Event(Base):
     starts_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     ends_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     location: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    venue_type: Mapped[str | None] = mapped_column(String(16), nullable=True)
     waitlist_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     status: Mapped[str] = mapped_column(String(16), default=EventStatus.DRAFT.value)
 
