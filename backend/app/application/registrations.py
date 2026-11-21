@@ -52,7 +52,12 @@ def register_participant(
                 raise EventNotFound("Event does not exist")
             if event.status != EventStatus.PUBLISHED.value:
                 raise RegistrationClosed("Event is not published")
-            allocate_waitlist_offers(session, event_id, utc_now())
+            now = utc_now()
+            if event.registration_opens_at is not None and now < event.registration_opens_at:
+                raise RegistrationClosed("Registration has not opened")
+            if event.registration_closes_at is not None and now >= event.registration_closes_at:
+                raise RegistrationClosed("Registration has closed")
+            allocate_waitlist_offers(session, event_id, now)
 
             existing_registration_id = session.scalar(
                 select(Registration.id).where(

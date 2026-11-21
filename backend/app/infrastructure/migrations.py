@@ -8,7 +8,7 @@ from sqlalchemy import Connection, Engine, inspect
 
 from app.domain.models import AuthRateLimit, Base
 
-CURRENT_SCHEMA_VERSION = 2
+CURRENT_SCHEMA_VERSION = 3
 RATE_LIMIT_TABLE = AuthRateLimit.__tablename__
 VERSION_TABLE = "schema_migrations"
 
@@ -18,6 +18,14 @@ REQUIRED_UNIQUE_KEYS = {
     "users": {("email",)},
     "reconfirmations": {("registration_id",)},
     "attendance_records": {("event_id", "participant_id"), ("registration_id",)},
+}
+
+EVENT_V3_ADDITIONS = {
+    "category": "VARCHAR(64)",
+    "description": "VARCHAR(2000)",
+    "registration_opens_at": "DATETIME",
+    "registration_closes_at": "DATETIME",
+    "cancellation_reason": "VARCHAR(500)",
 }
 
 LEGACY_EVENT_ADDITIONS = {
@@ -69,6 +77,8 @@ def _verify_schema(connection: Connection, *, version: int = CURRENT_SCHEMA_VERS
             raise UnsupportedSchema(f"Missing LocalLoop table: {name}")
         present = _columns(connection, name)
         absent = {column.name for column in table.columns} - present
+        if name == "events" and version < 3:
+            absent -= EVENT_V3_ADDITIONS.keys()
         if absent:
             raise UnsupportedSchema(f"Missing columns in {name}: {', '.join(sorted(absent))}")
         existing_indexes = {index["name"] for index in inspector.get_indexes(name)}
@@ -102,7 +112,7 @@ def _upgrade_unversioned(connection: Connection, tables: set[str]) -> None:
 
     for name in tables & known_tables:
         expected = {column.name for column in Base.metadata.tables[name].columns}
-        allowed_missing = set(LEGACY_EVENT_ADDITIONS) if name == "events" else set()
+        allowed_missing = (set(LEGACY_EVENT_ADDITIONS) | set(EVENT_V3_ADDITIONS)) if name == "events" else set()
         missing = expected - _columns(connection, name) - allowed_missing
         if missing:
             raise UnsupportedSchema(
@@ -139,18 +149,17 @@ def migrate_database(engine: Engine) -> bool:
             connection.exec_driver_sql("BEGIN IMMEDIATE")
             tables = _tables(connection)
             versions = _applied_versions(connection, tables)
-            if versions == [1, CURRENT_SCHEMA_VERSION]:
+            if versions == [1, 2, CURRENT_SCHEMA_VERSION]:
                 _verify_schema(connection)
                 connection.commit()
                 return False
-            if versions not in ([], [1]):
+            if versions not in ([], [1], [1, 2]):
                 raise UnsupportedSchema(
-                    f"Unsupported schema history {versions}; expected [] or [1, 2]"
+                    f"Unsupported schema history {versions}; expected [], [1], [1, 2], or [1, 2, 3]"
                 )
 
             if not versions:
-                # Adopt a pre-versioned LocalLoop database with the original
-                # version-one schema before adding the next revision.
+                # Adopt the pre-versioned schema before applying later migrations.
                 _upgrade_unversioned(connection, tables - {VERSION_TABLE})
                 connection.exec_driver_sql(
                     "CREATE TABLE IF NOT EXISTS schema_migrations ("
@@ -160,15 +169,26 @@ def migrate_database(engine: Engine) -> bool:
                 connection.exec_driver_sql(
                     "INSERT INTO schema_migrations (version) VALUES (1)"
                 )
+                versions = [1]
             else:
-                _verify_schema(connection, version=1)
+                _verify_schema(connection, version=versions[-1])
 
-            # Schema version two: durable counters for authentication abuse limits.
-            AuthRateLimit.__table__.create(connection, checkfirst=True)
-            _verify_schema(connection)
+            if versions == [1]:
+                # Version 2: atomic authentication counters.
+                AuthRateLimit.__table__.create(connection, checkfirst=True)
+                _verify_schema(connection, version=2)
+                connection.exec_driver_sql(
+                    "INSERT INTO schema_migrations (version) VALUES (2)"
+                )
+
+            # Version 3: richer event catalog and registration windows.
+            existing = _columns(connection, "events")
+            for column, definition in EVENT_V3_ADDITIONS.items():
+                if column not in existing:
+                    connection.exec_driver_sql(f"ALTER TABLE events ADD COLUMN {column} {definition}")
+            _verify_schema(connection, version=3)
             connection.exec_driver_sql(
-                "INSERT INTO schema_migrations (version) VALUES (?)",
-                (CURRENT_SCHEMA_VERSION,),
+                "INSERT INTO schema_migrations (version) VALUES (3)"
             )
             connection.commit()
             return True
@@ -182,7 +202,7 @@ def check_database_ready(engine: Engine) -> None:
     with engine.connect() as connection:
         tables = _tables(connection)
         versions = _applied_versions(connection, tables)
-        if versions != [1, CURRENT_SCHEMA_VERSION]:
+        if versions != [1, 2, CURRENT_SCHEMA_VERSION]:
             raise MigrationRequired(
                 "Database needs an explicit migration. Stop the API, "
                 "back up the SQLite file, then run "

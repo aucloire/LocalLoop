@@ -73,7 +73,7 @@ def test_fresh_database_initializes_and_records_version(database: Path) -> None:
         assert set(Base.metadata.tables).issubset(set(inspect(engine).get_table_names()))
         with engine.connect() as conn:
             rows = conn.exec_driver_sql("SELECT version FROM schema_migrations").fetchall()
-        assert rows == [(1,), (CURRENT_SCHEMA_VERSION,)]
+        assert rows == [(1,), (2,), (CURRENT_SCHEMA_VERSION,)]
         assert migrate_database(engine) is False
     finally:
         engine.dispose()
@@ -249,7 +249,7 @@ def test_cli_migrates_and_can_check_database(
 
     monkeypatch.setattr("sys.argv", ["migrate", "--database", str(database)])
     assert migrate_cli() == 0
-    assert "Upgraded: schema version 2" in capsys.readouterr().out
+    assert "Upgraded: schema version 3" in capsys.readouterr().out
     monkeypatch.setattr("sys.argv", ["migrate", "--database", str(database), "--check"])
     assert migrate_cli() == 0
     assert "ready" in capsys.readouterr().out
@@ -263,3 +263,39 @@ def test_check_does_not_create_missing_database(
         migrate_cli()
     assert err.value.code == 1
     assert not database.exists()
+
+
+def test_existing_v2_event_data_upgrades_to_v3_without_loss(database: Path) -> None:
+    """Exercise a pre-v3 database with real event fields and schema v2 history."""
+    engine = create_sqlite_engine(database)
+    try:
+        migrate_database(engine)
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                "INSERT INTO events (id, title, capacity, status, event_format, "
+                "waitlist_enabled, location) VALUES "
+                "(42, 'Preserve existing workshop', 12, 'published', "
+                "'in_person', 1, 'Original Hall')"
+            )
+            conn.exec_driver_sql("DELETE FROM schema_migrations WHERE version = 3")
+            for column in (
+                "category", "description", "registration_opens_at",
+                "registration_closes_at", "cancellation_reason",
+            ):
+                conn.exec_driver_sql(f"ALTER TABLE events DROP COLUMN {column}")
+
+        with pytest.raises(MigrationRequired):
+            check_database_ready(engine)
+        assert migrate_database(engine) is True
+        check_database_ready(engine)
+        with engine.connect() as conn:
+            event = conn.exec_driver_sql(
+                "SELECT title, capacity, location, category FROM events WHERE id=42"
+            ).one()
+            assert tuple(event) == ("Preserve existing workshop", 12, "Original Hall", None)
+            assert conn.exec_driver_sql(
+                "SELECT version FROM schema_migrations ORDER BY version"
+            ).fetchall() == [(1,), (2,), (3,)]
+        assert migrate_database(engine) is False
+    finally:
+        engine.dispose()

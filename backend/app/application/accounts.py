@@ -36,9 +36,11 @@ def normalize_email(email: str) -> str:
 
 
 def register_account(
-    sessions: sessionmaker[Session], email: str, password: str
+    sessions: sessionmaker[Session], email: str, password: str,
+    role: UserRole | str = UserRole.PARTICIPANT,
 ) -> User:
-    return _create_account(sessions, email, password, UserRole.PARTICIPANT)
+    """Create exactly one user role selected at signup, never a role upgrade."""
+    return _create_account(sessions, email, password, UserRole(role))
 
 
 def provision_organizer(

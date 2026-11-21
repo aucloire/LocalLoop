@@ -13,6 +13,9 @@ from app.application.events import (
     EventForbidden,
     EventNotFound,
     EventNotPublishable,
+    EventNotEditable,
+    cancel_event,
+    update_event_draft,
     create_event_draft,
     publish_event,
 )
@@ -32,6 +35,10 @@ class EventDraftRequest(BaseModel):
     starts_at: AwareDatetime | None = None
     ends_at: AwareDatetime | None = None
     location: str | None = Field(default=None, max_length=240)
+    category: str | None = Field(default=None, max_length=64)
+    description: str | None = Field(default=None, max_length=2000)
+    registration_opens_at: AwareDatetime | None = None
+    registration_closes_at: AwareDatetime | None = None
 
     @field_validator("title")
     @classmethod
@@ -39,6 +46,50 @@ class EventDraftRequest(BaseModel):
         if not value.strip():
             raise ValueError("title cannot be blank")
         return value.strip()
+
+
+class EventUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    capacity: int | None = Field(default=None, ge=1)
+    waitlist_enabled: bool | None = None
+    event_format: Literal["in_person", "online"] | None = None
+    starts_at: AwareDatetime | None = None
+    ends_at: AwareDatetime | None = None
+    location: str | None = Field(default=None, max_length=240)
+    category: str | None = Field(default=None, max_length=64)
+    description: str | None = Field(default=None, max_length=2000)
+    registration_opens_at: AwareDatetime | None = None
+    registration_closes_at: AwareDatetime | None = None
+
+    @field_validator("title")
+    @classmethod
+    def nonblank_title(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("title cannot be blank")
+        return value
+
+class EventUpdateResult(BaseModel):
+    status: Literal["draft"] = "draft"
+
+
+class EventCancellationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str = Field(min_length=1, max_length=500)
+
+    @field_validator("reason")
+    @classmethod
+    def nonblank_reason(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("reason cannot be blank")
+        return value.strip()
+
+
+class EventCancellationResult(BaseModel):
+    status: Literal["cancelled"] = "cancelled"
+    changed: bool
 
 
 class EventDraftResult(BaseModel):
@@ -90,6 +141,10 @@ def create_organizer_event(
         starts_at=body.starts_at,
         ends_at=body.ends_at,
         location=body.location,
+        category=body.category,
+        description=body.description,
+        registration_opens_at=body.registration_opens_at,
+        registration_closes_at=body.registration_closes_at,
     )
     return EventDraftResult(id=event_id)
 
@@ -149,3 +204,50 @@ def check_in_event_participant(
     except CheckInUnavailable:
         return error_response(409, "CHECKIN_UNAVAILABLE", "A published event and confirmed registration are required")
     return CheckInResult(checked_in=checked_in)
+
+
+@router.patch(
+    "/api/events/{event_id}", response_model=EventUpdateResult,
+    operation_id="update_event_draft", responses={
+        401: {"model": ApiError}, 403: {"model": ApiError},
+        404: {"model": ApiError}, 409: {"model": ApiError},
+    },
+)
+def update_organizer_event(
+    event_id: Annotated[int, Path(ge=1)], body: EventUpdateRequest,
+    organizer: Annotated[Principal, Depends(require_organizer_account)],
+    sessions: Annotated[sessionmaker[Session], Depends(get_sessions)],
+) -> EventUpdateResult | JSONResponse:
+    changes = body.model_dump(exclude_unset=True)
+    if any(changes.get(name, "sentinel") is None for name in ("title", "capacity", "waitlist_enabled")):
+        return error_response(409, "EVENT_INVALID", "Required event fields cannot be cleared")
+    try:
+        update_event_draft(sessions, event_id, organizer.user_id, **changes)
+    except EventNotFound:
+        return error_response(404, "EVENT_NOT_FOUND", "Event not found")
+    except EventForbidden:
+        return error_response(403, "FORBIDDEN", "Only the event organizer can update")
+    except EventNotEditable:
+        return error_response(409, "EVENT_NOT_EDITABLE", "Only draft events can be edited")
+    return EventUpdateResult()
+
+
+@router.post(
+    "/api/events/{event_id}/cancel", response_model=EventCancellationResult,
+    operation_id="cancel_event", responses={
+        401: {"model": ApiError}, 403: {"model": ApiError},
+        404: {"model": ApiError}, 409: {"model": ApiError},
+    },
+)
+def cancel_organizer_event(
+    event_id: Annotated[int, Path(ge=1)], body: EventCancellationRequest,
+    organizer: Annotated[Principal, Depends(require_organizer_account)],
+    sessions: Annotated[sessionmaker[Session], Depends(get_sessions)],
+) -> EventCancellationResult | JSONResponse:
+    try:
+        changed = cancel_event(sessions, event_id, organizer.user_id, body.reason)
+    except EventNotFound:
+        return error_response(404, "EVENT_NOT_FOUND", "Event not found")
+    except EventForbidden:
+        return error_response(403, "FORBIDDEN", "Only the event organizer can cancel")
+    return EventCancellationResult(changed=changed)
