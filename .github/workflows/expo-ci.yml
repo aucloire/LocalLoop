@@ -2,13 +2,20 @@ name: Expo checks
 
 on:
   push:
+    branches: [main]
     paths:
       - "frontend/**"
       - ".github/workflows/expo-ci.yml"
   pull_request:
+    branches: [main]
     paths:
       - "frontend/**"
       - ".github/workflows/expo-ci.yml"
+
+# Superseded PR commits should not consume additional CI minutes.
+concurrency:
+  group: expo-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   mobile:

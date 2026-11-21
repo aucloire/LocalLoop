@@ -5,6 +5,7 @@ import { useFonts, Inter_400Regular, Inter_700Bold } from '@expo-google-fonts/in
 import { AuthProvider, useAuth } from '../src/auth/AuthProvider';
 import { ScreenLoading } from '../src/ui/Elements';
 import { theme } from '../src/theme';
+import { SavedEventsProvider } from '../src/participant/SavedEvents';
 
 function GuardedStack() {
   const { state } = useAuth();
@@ -12,7 +13,7 @@ function GuardedStack() {
   if (!fontsLoaded && !fontError) return <ScreenLoading />;
   if (fontError) throw fontError;
   if (state.kind === 'loading') return <ScreenLoading />;
-  return <>
+  return <SavedEventsProvider>
     <StatusBar style="dark" />
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.cream } }}>
       <Stack.Screen name="index" />
@@ -22,12 +23,21 @@ function GuardedStack() {
       </Stack.Protected>
       <Stack.Protected guard={state.kind === 'signedIn' && state.profile.role === 'participant'}>
         <Stack.Screen name="participant-home" />
+        <Stack.Screen name="explore" />
+        <Stack.Screen name="event/[id]" />
+        <Stack.Screen name="registration/[id]" />
+        <Stack.Screen name="registration-result" />
+        <Stack.Screen name="my-events" />
+        <Stack.Screen name="participation/[id]" />
+        <Stack.Screen name="reconfirmation/[id]" />
+        <Stack.Screen name="participant-profile" />
+        <Stack.Screen name="participant-notifications" />
       </Stack.Protected>
       <Stack.Protected guard={state.kind === 'signedIn' && state.profile.role === 'organizer'}>
         <Stack.Screen name="organizer-home" />
       </Stack.Protected>
     </Stack>
-  </>;
+  </SavedEventsProvider>;
 }
 
 export default function RootLayout() {

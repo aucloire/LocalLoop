@@ -40,8 +40,8 @@ export function PrimaryButton({ label, onPress, busy = false, disabled = false }
 }) {
   return <Pressable onPress={onPress} disabled={busy || disabled} accessibilityRole="button"
     accessibilityState={{ disabled: busy || disabled, busy }}
-    style={({ pressed }) => [styles.button, (pressed || busy || disabled) && styles.buttonPressed]}>
-    {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.buttonLabel}>{label}</Text>}
+    style={({ pressed }) => [styles.button, disabled && styles.buttonDisabled, busy && styles.buttonBusy, pressed && !busy && !disabled && styles.buttonPressed]}>
+    {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={[styles.buttonLabel, disabled && styles.buttonLabelDisabled]}>{label}</Text>}
   </Pressable>;
 }
 
@@ -87,7 +87,10 @@ const styles = StyleSheet.create({
   visibilityButton: { width: 28, height: 26, alignItems: 'center', justifyContent: 'center', marginRight: -5 },
   button: { height: theme.primaryButtonHeight, borderRadius: theme.primaryButtonRadius, backgroundColor: theme.blue,
     borderWidth: 1, borderColor: theme.border, alignItems: 'center', justifyContent: 'center' },
-  buttonPressed: { opacity: 0.75 },
+  buttonPressed: { opacity: 0.78 },
+  buttonBusy: { opacity: 0.82 },
+  buttonDisabled: { backgroundColor: '#C6D3DB', borderColor: '#C6D3DB' }, // Figma Button / Primary / Disabled
+  buttonLabelDisabled: { color: theme.muted },
   buttonLabel: { fontSize: 14, fontFamily: theme.fontBold, color: '#FFFFFF', includeFontPadding: false },
   error: { fontSize: 13, lineHeight: 20, fontFamily: theme.fontRegular, color: theme.danger },
   link: { height: 16, alignItems: 'center', justifyContent: 'center' },
