@@ -10,7 +10,7 @@ def create_sqlite_engine(path: Path) -> Engine:
     resolved_path.parent.mkdir(parents=True, exist_ok=True)
     engine = create_engine(
         f"sqlite:///{resolved_path.as_posix()}",
-        connect_args={"check_same_thread": False},
+        connect_args={"check_same_thread": False, "timeout": 30.0},
     )
 
     @event.listens_for(engine, "connect")
