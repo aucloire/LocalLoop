@@ -33,6 +33,11 @@ Only the core API and supporting infrastructure will run on the team's Armbian S
 The FastAPI backend currently exposes `GET /api/health` and includes an automated test.
 From the repository root, run the test with `python -m pytest backend/tests` after installing the backend's development dependencies in a virtual environment.
 
+## API contract
+
+The draft HTTP API contract is in [`docs/api/openapi.yaml`](docs/api/openapi.yaml).
+Only `GET /api/health` is implemented; other operations are planned.
+
 ## Status
 
 Backend foundation is available. Frontend and deployment infrastructure are not yet implemented.

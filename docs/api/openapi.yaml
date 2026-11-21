@@ -1,0 +1,365 @@
+openapi: 3.1.0
+info:
+  title: LocalLoop Core API
+  version: 0.1.0
+  description: |
+    Initial contract for event discovery and the participation lifecycle.
+    Only GET /api/health is implemented. Other operations are planned and
+    must not be treated as live until their FastAPI routes are delivered.
+    Event catalog fields will expand when event planning is implemented.
+tags:
+  - name: Health
+  - name: Events
+  - name: Participation
+  - name: Partner Catalog
+paths:
+  /api/health:
+    get:
+      tags: [Health]
+      operationId: get_health
+      x-implementation-status: implemented
+      summary: Check API availability
+      responses:
+        '200':
+          description: The API process is responding
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /api/events:
+    get:
+      tags: [Events]
+      operationId: list_events
+      x-implementation-status: planned
+      summary: List published events
+      responses:
+        '200':
+          description: Published events
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventListResponse'
+  /api/events/{event_id}:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      tags: [Events]
+      operationId: get_event
+      x-implementation-status: planned
+      summary: Get a published event
+      responses:
+        '200':
+          description: Event details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventSummary'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/events/{event_id}/registrations:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    post:
+      tags: [Participation]
+      operationId: create_registration
+      x-implementation-status: planned
+      summary: Register for an event or join its waitlist
+      description: |
+        The authenticated participant is derived from the access token.
+        Joining the waitlist requires explicit opt-in and an enabled waitlist.
+        A pending offer reserves capacity and prevents overbooking.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrationRequest'
+      responses:
+        '201':
+          description: Confirmed registration or waitlist entry created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/events/{event_id}/registrations/me:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    delete:
+      tags: [Participation]
+      operationId: cancel_my_registration
+      x-implementation-status: planned
+      summary: Cancel the authenticated participant's registration
+      description: |
+        Cancellation frees a confirmed seat and preserves history.
+        Repeating a cancellation of an existing cancelled registration is safe.
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Registration cancelled or already cancelled
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/events/{event_id}/reconfirmation/me:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    patch:
+      tags: [Participation]
+      operationId: reconfirm_my_attendance
+      x-implementation-status: planned
+      summary: Update attendance intention
+      description: |
+        Only confirmed participants may respond. An unanswered response,
+        or an explicit not_attending response, never automatically cancels
+        registration or releases capacity.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReconfirmationRequest'
+      responses:
+        '200':
+          description: Reconfirmation recorded or unchanged
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconfirmationResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/waitlist-offers/{offer_id}/accept:
+    parameters:
+      - $ref: '#/components/parameters/OfferId'
+    post:
+      tags: [Participation]
+      operationId: accept_my_waitlist_offer
+      x-implementation-status: planned
+      summary: Accept an unexpired seat offer
+      description: |
+        The offer must belong to the authenticated participant. Accepting
+        an already accepted offer is idempotent; expired offers are rejected.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Offer accepted or already accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfferAcceptanceResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/events/{event_id}/checkins:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    post:
+      tags: [Participation]
+      operationId: check_in_participant
+      x-implementation-status: planned
+      summary: Record participant attendance as the event organizer
+      description: |
+        The organizer identity must be derived from the verified access
+        token, not from the request body. Only confirmed participants can
+        be checked in. Reconfirmation is not required.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckInRequest'
+      responses:
+        '200':
+          description: Check-in created or already recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckInResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/public/events:
+    get:
+      tags: [Partner Catalog]
+      operationId: list_partner_events
+      x-implementation-status: planned
+      summary: List published events for partner groups
+      security:
+        - partnerApiKey: []
+      responses:
+        '200':
+          description: Published event catalog
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    partnerApiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+  parameters:
+    EventId:
+      name: event_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    OfferId:
+      name: offer_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          const: ok
+    EventSummary:
+      type: object
+      description: Minimal event fields; schedule and location will be specified with the catalog feature
+      required: [id, title, capacity, waitlist_enabled, status]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        capacity:
+          type: integer
+          minimum: 1
+        waitlist_enabled:
+          type: boolean
+        status:
+          type: string
+          enum: [published]
+    EventListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventSummary'
+    RegistrationRequest:
+      type: object
+      properties:
+        join_waitlist:
+          type: boolean
+          default: false
+    RegistrationResult:
+      type: object
+      required: [id, event_id, status]
+      properties:
+        id:
+          type: integer
+        event_id:
+          type: integer
+        status:
+          type: string
+          enum: [confirmed, waitlisted]
+    ReconfirmationRequest:
+      type: object
+      required: [intent]
+      properties:
+        intent:
+          type: string
+          enum: [attending, not_attending, unsure]
+    ReconfirmationResult:
+      type: object
+      required: [intent, changed]
+      properties:
+        intent:
+          type: string
+          enum: [attending, not_attending, unsure]
+        changed:
+          type: boolean
+    OfferAcceptanceResult:
+      type: object
+      required: [accepted]
+      properties:
+        accepted:
+          type: boolean
+    CheckInRequest:
+      type: object
+      required: [participant_id]
+      properties:
+        participant_id:
+          type: string
+          minLength: 1
+    CheckInResult:
+      type: object
+      required: [checked_in]
+      properties:
+        checked_in:
+          type: boolean
+    ApiError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+  responses:
+    Unauthorized:
+      description: Missing or invalid credentials
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Forbidden:
+      description: Credentials do not grant permission
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    NotFound:
+      description: Resource does not exist or is not visible
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Conflict:
+      description: Request violates a participation lifecycle rule
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
