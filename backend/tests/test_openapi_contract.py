@@ -38,6 +38,9 @@ def test_contract_defines_health_and_participation_operations() -> None:
         "/api/events/{event_id}/participants": "get",
         "/api/events/{event_id}/participation-summary": "get",
         "/api/public/events/{event_id}": "get",
+        "/api/notifications/me": "get",
+        "/api/notifications/me/{notification_id}/read": "patch",
+        "/api/events/{event_id}/reconfirmation-reminders": "post",
     }
     for path, method in expected.items():
         assert method in contract["paths"][path]
@@ -62,6 +65,9 @@ def test_contract_defines_health_and_participation_operations() -> None:
             "/api/events/{event_id}/participation-summary",
             "/api/public/events",
             "/api/public/events/{event_id}",
+            "/api/notifications/me",
+            "/api/notifications/me/{notification_id}/read",
+            "/api/events/{event_id}/reconfirmation-reminders",
         }
         status = "implemented" if path in implemented_paths else "planned"
         assert operation["x-implementation-status"] == status
@@ -183,3 +189,18 @@ def test_audience_insights_api_contract_and_privacy_boundaries() -> None:
     assert contract["components"]["schemas"]["InterestDistribution"]["properties"]["suppressed"]["type"] == "boolean"
     for endpoint in ("/api/public/events", "/api/public/events/{event_id}"):
         assert paths[endpoint]["get"]["security"] == [{"partnerApiKey": []}]
+
+
+def test_notification_contract_is_private_and_implemented() -> None:
+    contract = load_contract()
+    routes = contract["paths"]
+    for path, method in (
+        ("/api/notifications/me", "get"),
+        ("/api/notifications/me/{notification_id}/read", "patch"),
+        ("/api/events/{event_id}/reconfirmation-reminders", "post"),
+    ):
+        item = routes[path][method]
+        assert item["x-implementation-status"] == "implemented"
+        assert item["security"] == [{"bearerAuth": []}]
+    assert "NotificationList" in contract["components"]["schemas"]
+    assert "NotificationItem" in contract["components"]["schemas"]

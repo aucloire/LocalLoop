@@ -13,7 +13,7 @@ from app.domain.models import AuthRateLimit, Base, User
 from app.infrastructure.database import create_session_factory, create_sqlite_engine
 from app.infrastructure.migrations import (
     MigrationRequired, UnsupportedSchema, check_database_ready,
-    migrate_database,
+    migrate_database, CURRENT_SCHEMA_VERSION,
 )
 from app.infrastructure.rate_limits import (
     LOGIN_EMAIL_LIMIT, LOGIN_IP_LIMIT, REGISTER_IP_LIMIT,
@@ -293,7 +293,7 @@ def test_explicit_migration_upgrades_version_one_database_without_data_loss(tmp_
         assert migrate_database(engine) is False
         check_database_ready(engine)
         with engine.connect() as conn:
-            assert conn.exec_driver_sql("SELECT version FROM schema_migrations ORDER BY version").fetchall() == [(1,), (2,), (3,), (4,), (5,)]
+            assert conn.exec_driver_sql("SELECT version FROM schema_migrations ORDER BY version").fetchall() == [(v,) for v in range(1, CURRENT_SCHEMA_VERSION + 1)]
             assert conn.exec_driver_sql("SELECT title FROM events WHERE id=7").scalar_one() == "Keep this event"
             assert "auth_rate_limits" in set(Base.metadata.tables)
         with create_session_factory(engine)() as session:

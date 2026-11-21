@@ -193,6 +193,37 @@ class AuthRateLimit(Base):
 Index("ix_auth_rate_limits_expires_at", AuthRateLimit.expires_at)
 
 
+class Notification(Base):
+    """Private in-app message, written atomically with the triggering event."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN ('registration_confirmed', 'registration_waitlisted', "
+            "'seat_offer', 'offer_accepted', 'event_cancelled', "
+            "'checked_in', 'reconfirmation_reminder')",
+            name="ck_notifications_kind",
+        ),
+        UniqueConstraint("dedupe_key", name="uq_notifications_dedupe_key"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    recipient_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    event_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    offer_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    message: Mapped[str] = mapped_column(String(500), nullable=False)
+    dedupe_key: Mapped[str] = mapped_column(String(180), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.current_timestamp()
+    )
+    read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+Index("ix_notifications_recipient_created", Notification.recipient_id, Notification.created_at)
+
+
 class InterestQuestion(Base):
     """Optional immutable single-choice question configured on an event draft."""
 

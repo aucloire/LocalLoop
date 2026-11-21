@@ -249,16 +249,16 @@ def test_evidence_is_owner_only_and_no_raw_personal_answers(api):
     assert client.get(f"/api/public/events/{event_id}").status_code in (401, 503)
 
 
-def test_v4_to_v5_migration_keeps_existing_users_and_events(tmp_path: Path):
+def test_v4_to_latest_migration_keeps_existing_users_and_events(tmp_path: Path):
     database = tmp_path / "upgrade.sqlite3"
     engine = create_sqlite_engine(database)
     try:
         assert migrate_database(engine)
-        assert CURRENT_SCHEMA_VERSION == 5
+        assert CURRENT_SCHEMA_VERSION == 6
         with engine.begin() as conn:
             conn.exec_driver_sql("INSERT INTO events (id,title,capacity,status,waitlist_enabled) VALUES (42,'Legacy event',5,'published',0)")
             conn.exec_driver_sql("INSERT INTO users (id,email,password_hash,role) VALUES ('legacy','legacy@example.com','hash','participant')")
-            conn.exec_driver_sql("DELETE FROM schema_migrations WHERE version=5")
+            conn.exec_driver_sql("DELETE FROM schema_migrations WHERE version >= 5")
             conn.exec_driver_sql("DROP TABLE interest_responses")
             conn.exec_driver_sql("DROP TABLE interest_questions")
         assert migrate_database(engine) is True
@@ -266,9 +266,7 @@ def test_v4_to_v5_migration_keeps_existing_users_and_events(tmp_path: Path):
         with engine.connect() as conn:
             assert conn.exec_driver_sql("SELECT title FROM events WHERE id=42").scalar() == "Legacy event"
             assert conn.exec_driver_sql("SELECT email FROM users WHERE id='legacy'").scalar() == "legacy@example.com"
-            assert conn.exec_driver_sql("SELECT version FROM schema_migrations ORDER BY version").fetchall() == [
-                (1,), (2,), (3,), (4,), (5,)
-            ]
+            assert conn.exec_driver_sql("SELECT version FROM schema_migrations ORDER BY version").fetchall() == [(v,) for v in range(1, CURRENT_SCHEMA_VERSION + 1)]
         assert migrate_database(engine) is False
     finally:
         engine.dispose()

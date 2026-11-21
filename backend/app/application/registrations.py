@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.application.waitlist_offers import allocate_waitlist_offers, utc_now
 from app.application.audience import validate_interest_answers, save_interest_answers
+from app.application.notifications import enqueue
 from app.domain.models import (
     Event,
     EventStatus,
@@ -126,6 +127,14 @@ def register_participant(
             session.add(registration)
             session.flush()
             save_interest_answers(session, registration.id, answers)
+            enqueue(
+                session, recipient_id=participant_id, event_id=event_id,
+                kind="registration_confirmed" if status == "confirmed" else "registration_waitlisted",
+                title="Registration confirmed" if status == "confirmed" else "Added to waitlist",
+                message=(f"You have a confirmed place at {event.title}." if status == "confirmed"
+                         else f"You joined the waitlist for {event.title}."),
+                dedupe_key=f"registration:{registration.id}",
+            )
             return registration.id
 
 

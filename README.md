@@ -229,7 +229,7 @@ check-in, and waitlist acceptance retain their existing service rules.
 
 **Database upgrade:** Stop Uvicorn, back up the exact SQLite file currently in
 use, then run `python -m app.cli.migrate --database <path>` from `backend/`.
-`--check` must report schema version 5 before restarting. Existing databases
+`--check` must report schema version 6 before restarting. Existing databases
 are not silently migrated on startup. Do not modify unrelated STB databases.
 
 ## Partner catalog API (Aeriva and CourtSlot)
@@ -289,7 +289,7 @@ partner catalog. Lists are currently unpaginated for the MVP.
 
 **Schema migration:** Stop the API, back up the exact SQLite file, and run the
 existing `app.cli.migrate --database <path>` command followed by `--check`.
-The expected schema version is **5**. Existing profiles are preserved; the
+The expected schema version is **6**. Existing profiles are preserved; the
 `users.full_name` column is nullable. Old databases do not upgrade at startup.
 
 ### Local environment file
@@ -337,6 +337,33 @@ The separate Aeriva/CourtSlot partner catalog remains event-metadata-only.
 
 Read [`docs/audience/insights-and-evidence.md`](docs/audience/insights-and-evidence.md)
 for request examples, field definitions, consent semantics, and privacy limits.
+
+## In-app notifications and reconfirmation reminders
+
+`GET /api/notifications/me` provides an account-private message inbox, with
+optional unread-only filtering and up to 100 results per request.
+`PATCH /api/notifications/me/{notification_id}/read` marks an owned message
+read, idempotently. Registrations, waitlist seat offers, offer acceptances,
+event cancellation, and check-in produce messages in the same transaction as
+the domain operation. An owner can use
+`POST /api/events/{event_id}/reconfirmation-reminders` to send one in-app
+reminder to each currently confirmed participant who has not reconfirmed.
+No SMS, email, mobile push delivery, or scheduled reminders are implemented.
+
+**Database upgrade:** The `notifications` table is introduced in schema version
+**6**. Stop the API, back up the active SQLite database, run the explicit
+migration CLI, then check schema readiness before restarting.
+See [`docs/notifications/inbox.md`](docs/notifications/inbox.md) for the
+request/response contract, privacy boundaries, and behavior details.
+
+## External context integrations
+
+The LocalLoop partner-facing catalog is implemented. Outbound Aeriva advisories
+and CourtSlot facility availability cannot yet be called because the partners'
+actual endpoints, authentication and response schemas have not been supplied.
+See [`docs/integrations/consuming-partner-apis.md`](docs/integrations/consuming-partner-apis.md)
+for the exact contract information needed. Do not represent placeholder or
+unconfigured integrations as live services.
 
 **Data storage:** Interest questions, consented answers, and privacy-safe
 reports use the database managed by `app.cli.migrate`. The current schema
