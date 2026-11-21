@@ -28,7 +28,12 @@ def test_contract_defines_health_and_participation_operations() -> None:
     for path, method in expected.items():
         assert method in contract["paths"][path]
         operation = contract["paths"][path][method]
-        status = "implemented" if path == "/api/health" else "planned"
+        implemented_paths = {
+            "/api/health",
+            "/api/events",
+            "/api/events/{event_id}",
+        }
+        status = "implemented" if path in implemented_paths else "planned"
         assert operation["x-implementation-status"] == status
 
 
