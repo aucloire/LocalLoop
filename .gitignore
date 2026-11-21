@@ -221,3 +221,17 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# LocalLoop monorepo
+.env.*
+!.env.example
+node_modules/
+.expo/
+.expo-shared/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+data/
+.DS_Store
