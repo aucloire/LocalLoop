@@ -60,8 +60,12 @@ secret, authenticated requests fail closed with HTTP 503; public routes still wo
 
 `POST /api/auth/register` creates participant accounts with normalized email
 addresses and salted Argon2id password hashes. Passwords must contain 12–128
-characters. The response never includes password hashes. Public clients cannot
-register organizer accounts; organizers are provisioned through the trusted local CLI described below.
+characters. The response never includes password hashes. A signup can select
+`role: "participant"` or `role: "organizer"`; the API defaults to participant
+for legacy clients. The future signup UI must ask users to select one role.
+Each account has exactly one role, and it cannot be switched via the Profile UI
+or public HTTP API. Organizer accounts may manage **only their own events**;
+there is no multi-role membership or self-promotion of existing accounts.
 
 `POST /api/auth/login` accepts an email and password and returns a one-hour JWT
 (`access_token`, `token_type`, `expires_in`). The token can be sent as
@@ -99,7 +103,8 @@ network) also shares its per-address counter.
 
 ## Trusted organizer provisioning
 
-Public registration only creates participants. To provision an organizer, run the
+The public registration route also permits organizer signup. The older trusted
+CLI is optional for provisioning an organizer without HTTP. Run the
 interactive local CLI from the repository root against the **same SQLite file**
 used by FastAPI (stop the local API while provisioning):
 
@@ -202,3 +207,36 @@ also implemented. The partner API-key catalog is still planned.
 ## Status
 
 Backend foundation is available. Frontend and deployment infrastructure are not yet implemented.
+
+
+## Backend event planning and CI (schema version 3)
+
+GitHub Actions runs the full backend test suite, API contract checks, and a
+SQLite migration smoke test on pull requests and pushes to `main`.
+Review `.github/workflows/backend-ci.yml` before requiring the CI check for PRs.
+No workflow deploys to the STB.
+
+Organizer event drafts now accept `category` (up to 64 characters), `description`
+(up to 2,000 characters), and optional offset-aware `registration_opens_at` /
+`registration_closes_at` fields. `PATCH /api/events/{id}` edits drafts owned by
+the authenticated organizer; published events are intentionally immutable through
+this endpoint to avoid silently changing booked participants' plans. `POST
+/api/events/{id}/cancel` requires a reason, cancels active registrations and
+pending seat offers atomically, and preserves all history and check-ins.
+Cancellation cannot be undone through the API.
+
+The public catalog includes the added category, description, format, UTC
+schedule, location, and registration-window details when available. `GET
+/api/events` accepts optional `q`, `category`, `event_format`, `location`,
+`starts_from`, and `starts_before` filters; time bounds are offset-aware
+RFC 3339 timestamps and use a half-open interval. The list remains unpaginated
+at MVP scale; add pagination before expecting large catalogs.
+
+`POST /api/events/{id}/registrations` now honors the configured registration
+window. A missing opening/closing timestamp imposes no bound. Reconfirmation,
+check-in, and waitlist acceptance retain their existing service rules.
+
+**Database upgrade:** Stop Uvicorn, back up the exact SQLite file currently in
+use, then run `python -m app.cli.migrate --database <path>` from `backend/`.
+`--check` must report schema version 3 before restarting. No existing database
+is silently migrated on startup. Do not modify unrelated STB databases.

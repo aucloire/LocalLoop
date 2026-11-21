@@ -57,6 +57,11 @@ class Event(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     title: Mapped[str] = mapped_column(String(200))
+    category: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    description: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    registration_opens_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    registration_closes_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    cancellation_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
     organizer_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     capacity: Mapped[int] = mapped_column(Integer)
     event_format: Mapped[str | None] = mapped_column(String(16), nullable=True)

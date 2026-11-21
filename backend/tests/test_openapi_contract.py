@@ -21,6 +21,7 @@ def test_contract_defines_health_and_participation_operations() -> None:
         "/api/auth/me": "get",
         "/api/events": "get",
         "/api/events/{event_id}": "get",
+        "/api/events/{event_id}/cancel": "post",
         "/api/events/{event_id}/registrations": "post",
         "/api/events/{event_id}/registrations/me": "delete",
         "/api/events/{event_id}/reconfirmation/me": "patch",
@@ -39,6 +40,7 @@ def test_contract_defines_health_and_participation_operations() -> None:
             "/api/auth/me",
             "/api/events",
             "/api/events/{event_id}",
+            "/api/events/{event_id}/cancel",
             "/api/events/{event_id}/registrations",
             "/api/events/{event_id}/registrations/me",
             "/api/events/{event_id}/reconfirmation/me",
@@ -61,6 +63,13 @@ def test_operation_ids_are_unique() -> None:
     )
     operation_ids = [operation["operationId"] for operation in operations]
     assert len(operation_ids) == len(set(operation_ids))
+
+
+def test_registration_role_contract_is_single_choice() -> None:
+    schema = load_contract()["components"]["schemas"]["AccountRegistrationRequest"]
+    assert schema["properties"]["role"]["enum"] == ["participant", "organizer"]
+    response = load_contract()["components"]["schemas"]["AccountRegistrationResult"]
+    assert response["properties"]["role"]["enum"] == ["participant", "organizer"]
 
 
 def test_public_auth_rate_limits_are_documented() -> None:
@@ -96,8 +105,13 @@ def test_auth_boundaries_are_documented() -> None:
 
 def test_event_management_endpoints_are_implemented_and_authenticated() -> None:
     paths = load_contract()["paths"]
-    for path in ("/api/events", "/api/events/{event_id}/publish"):
-        operation = paths[path]["post"]
+    for path, method in (
+        ("/api/events", "post"),
+        ("/api/events/{event_id}/publish", "post"),
+        ("/api/events/{event_id}", "patch"),
+        ("/api/events/{event_id}/cancel", "post"),
+    ):
+        operation = paths[path][method]
         assert operation["x-implementation-status"] == "implemented"
         assert operation["security"] == [{"bearerAuth": []}]
 

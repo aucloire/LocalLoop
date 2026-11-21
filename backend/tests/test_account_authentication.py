@@ -105,7 +105,7 @@ def test_invalid_email_rejected(accounts: tuple[TestClient, sessionmaker[Session
     assert response.status_code == 422
 
 
-def test_public_registration_cannot_assign_organizer_role(
+def test_public_registration_can_choose_organizer_role(
     accounts: tuple[TestClient, sessionmaker[Session]],
 ) -> None:
     client, sessions = accounts
@@ -113,9 +113,41 @@ def test_public_registration_cannot_assign_organizer_role(
         "/api/auth/register",
         json={"email": "org@example.com", "password": PASSWORD, "role": "organizer"},
     )
-    assert response.status_code == 422
+    assert response.status_code == 201
+    identity = response.json()
+    assert identity["role"] == "organizer"
     with sessions() as session:
-        assert session.scalars(select(User)).all() == []
+        assert session.get(User, identity["id"]).role == "organizer"
+    login_response = login(client, "org@example.com")
+    assert login_response.status_code == 200
+    principal = verify_access_token(login_response.json()["access_token"])
+    assert principal == Principal(user_id=identity["id"], role=UserRole.ORGANIZER)
+    assert client.get("/api/auth/me", headers={
+        "Authorization": f"Bearer {login_response.json()['access_token']}"
+    }).json() == {"id": identity["id"], "role": "organizer"}
+
+
+def test_cannot_change_role_by_registering_same_email_again(
+    accounts: tuple[TestClient, sessionmaker[Session]],
+) -> None:
+    client, sessions = accounts
+    participant = register(client).json()
+    response = client.post("/api/auth/register", json={
+        "email": "PERSON@example.com", "password": PASSWORD, "role": "organizer",
+    })
+    assert response.status_code == 409
+    with sessions() as session:
+        assert session.get(User, participant["id"]).role == "participant"
+
+
+@pytest.mark.parametrize("invalid", ["admin", "both", "", "PARTICIPANT", None, ["organizer"]])
+def test_role_must_be_one_of_two_supported_values(
+    accounts: tuple[TestClient, sessionmaker[Session]], invalid: object,
+) -> None:
+    response = accounts[0].post("/api/auth/register", json={
+        "email": "choice@example.com", "password": PASSWORD, "role": invalid,
+    })
+    assert response.status_code == 422
 
 
 def test_successful_login_returns_signed_access_token_for_created_user(

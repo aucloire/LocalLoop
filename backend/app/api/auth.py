@@ -136,6 +136,8 @@ class RegistrationRequest(BaseModel):
 
     email: EmailStr
     password: SecretStr = Field(min_length=12, max_length=128)
+    # Existing clients default to participant; the new signup UI must show a role choice.
+    role: Literal["participant", "organizer"] = "participant"
 
 
 class LoginRequest(BaseModel):
@@ -148,7 +150,7 @@ class LoginRequest(BaseModel):
 class AccountResponse(BaseModel):
     id: str
     email: EmailStr
-    role: Literal["participant"]
+    role: Literal["participant", "organizer"]
 
 
 class AccessTokenResponse(BaseModel):
@@ -176,10 +178,10 @@ def register_new_account(
         )],
     )
     try:
-        account = register_account(sessions, body.email, body.password.get_secret_value())
+        account = register_account(sessions, body.email, body.password.get_secret_value(), body.role)
     except AccountAlreadyExists as exc:
         raise AuthError(409, "ACCOUNT_EXISTS", "Account already exists") from exc
-    return AccountResponse(id=account.id, email=account.email, role="participant")
+    return AccountResponse(id=account.id, email=account.email, role=account.role)
 
 
 @router.post(

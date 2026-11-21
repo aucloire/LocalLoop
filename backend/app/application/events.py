@@ -1,8 +1,13 @@
+"""Event draft lifecycle with transactional organizer ownership checks."""
 from datetime import UTC, datetime
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.domain.models import Event, EventFormat, EventStatus
+from app.domain.models import (
+    Event, EventFormat, EventStatus, Registration, RegistrationStatus,
+    WaitlistOffer, WaitlistOfferStatus,
+)
 
 
 class EventManagementError(Exception):
@@ -21,52 +26,114 @@ class EventNotPublishable(EventManagementError):
     pass
 
 
+class EventNotEditable(EventManagementError):
+    pass
+
+
 def _utc_naive(value: datetime | None) -> datetime | None:
     if value is None:
         return None
     return value.astimezone(UTC).replace(tzinfo=None) if value.tzinfo else value
 
 
+def _validate_fields(fields: dict[str, object]) -> dict[str, object]:
+    normalized = fields.copy()
+    if "title" in normalized:
+        value = normalized["title"]
+        if not isinstance(value, str) or not value.strip() or len(value.strip()) > 200:
+            raise ValueError("title must be 1-200 nonblank characters")
+        normalized["title"] = value.strip()
+    if "capacity" in normalized:
+        capacity = normalized["capacity"]
+        if type(capacity) is not int or capacity <= 0:
+            raise ValueError("capacity must be positive")
+    if "event_format" in normalized:
+        format_value = normalized["event_format"]
+        normalized["event_format"] = EventFormat(format_value).value if format_value is not None else None
+    for name, maximum in (("category", 64), ("description", 2000), ("location", 240)):
+        if name in normalized and normalized[name] is not None:
+            value = normalized[name]
+            if not isinstance(value, str) or len(value.strip()) > maximum:
+                raise ValueError(f"{name} exceeds its character limit")
+            normalized[name] = value.strip() or None
+    for name in ("starts_at", "ends_at", "registration_opens_at", "registration_closes_at"):
+        if name in normalized:
+            normalized[name] = _utc_naive(normalized[name])
+    return normalized
+
+
+def _validate_publishable(event: Event) -> None:
+    if not event.title.strip():
+        raise EventNotPublishable("Event title is required")
+    if event.event_format is None or event.starts_at is None or event.ends_at is None:
+        raise EventNotPublishable("Event format and schedule are required")
+    if event.ends_at <= event.starts_at:
+        raise EventNotPublishable("Event must end after it starts")
+    if event.event_format == EventFormat.IN_PERSON.value and not (
+        event.location and event.location.strip()
+    ):
+        raise EventNotPublishable("In-person events require a location")
+    if (
+        event.registration_opens_at is not None and
+        event.registration_closes_at is not None and
+        event.registration_opens_at >= event.registration_closes_at
+    ):
+        raise EventNotPublishable("Registration opening must precede closing")
+    if event.registration_opens_at is not None and event.registration_opens_at >= event.starts_at:
+        raise EventNotPublishable("Registration must open before the event starts")
+    if event.registration_closes_at is not None and event.registration_closes_at > event.starts_at:
+        raise EventNotPublishable("Registration must close before the event starts")
+
+
 def create_event_draft(
-    sessions: sessionmaker[Session],
-    *,
-    organizer_id: str,
-    title: str,
-    capacity: int,
-    waitlist_enabled: bool = False,
-    event_format: EventFormat | str | None = None,
-    starts_at: datetime | None = None,
-    ends_at: datetime | None = None,
-    location: str | None = None,
+    sessions: sessionmaker[Session], *, organizer_id: str, title: str, capacity: int,
+    waitlist_enabled: bool = False, event_format: EventFormat | str | None = None,
+    starts_at: datetime | None = None, ends_at: datetime | None = None,
+    location: str | None = None, category: str | None = None,
+    description: str | None = None, registration_opens_at: datetime | None = None,
+    registration_closes_at: datetime | None = None,
 ) -> int:
     if not organizer_id.strip():
         raise ValueError("organizer_id cannot be empty")
-    if not title.strip():
-        raise ValueError("title cannot be empty")
-    if len(title.strip()) > 200:
-        raise ValueError("title cannot exceed 200 characters")
-    if capacity <= 0:
-        raise ValueError("capacity must be positive")
-    if location is not None and len(location.strip()) > 240:
-        raise ValueError("location cannot exceed 240 characters")
-
-    format_value = EventFormat(event_format).value if event_format is not None else None
-    cleaned_location = location.strip() or None if location is not None else None
+    fields = _validate_fields(dict(
+        title=title, capacity=capacity, waitlist_enabled=waitlist_enabled,
+        event_format=event_format, starts_at=starts_at, ends_at=ends_at,
+        location=location, category=category, description=description,
+        registration_opens_at=registration_opens_at,
+        registration_closes_at=registration_closes_at,
+    ))
     with sessions.begin() as session:
-        event = Event(
-            organizer_id=organizer_id.strip(),
-            title=title.strip(),
-            capacity=capacity,
-            waitlist_enabled=waitlist_enabled,
-            event_format=format_value,
-            starts_at=_utc_naive(starts_at),
-            ends_at=_utc_naive(ends_at),
-            location=cleaned_location,
-            status=EventStatus.DRAFT.value,
-        )
+        event = Event(organizer_id=organizer_id.strip(), **fields, status=EventStatus.DRAFT.value)
         session.add(event)
         session.flush()
         return event.id
+
+
+def update_event_draft(
+    sessions: sessionmaker[Session], event_id: int, organizer_id: str,
+    **changes: object,
+) -> None:
+    if not organizer_id.strip():
+        raise ValueError("organizer_id cannot be empty")
+    allowed = {
+        "title", "category", "description", "capacity", "waitlist_enabled",
+        "event_format", "starts_at", "ends_at", "location", "registration_opens_at",
+        "registration_closes_at",
+    }
+    if not changes.keys() <= allowed:
+        raise ValueError("Unknown event field")
+    fields = _validate_fields(changes)
+    with sessions.begin() as session:
+        session.connection().exec_driver_sql("BEGIN IMMEDIATE")
+        event = session.get(Event, event_id)
+        if event is None:
+            raise EventNotFound("Event does not exist")
+        if event.organizer_id != organizer_id.strip():
+            raise EventForbidden("Only the event organizer can update this event")
+        if event.status != EventStatus.DRAFT.value:
+            raise EventNotEditable("Only draft events can be edited")
+        for name, value in fields.items():
+            setattr(event, name, value)
 
 
 def publish_event(
@@ -75,7 +142,6 @@ def publish_event(
     identity = organizer_id.strip()
     if not identity:
         raise ValueError("organizer_id cannot be empty")
-
     with sessions.begin() as session:
         session.connection().exec_driver_sql("BEGIN IMMEDIATE")
         event = session.get(Event, event_id)
@@ -87,16 +153,45 @@ def publish_event(
             return False
         if event.status != EventStatus.DRAFT.value:
             raise EventNotPublishable("Only draft events can be published")
-        if not event.title.strip():
-            raise EventNotPublishable("Event title is required")
-        if event.event_format is None or event.starts_at is None or event.ends_at is None:
-            raise EventNotPublishable("Event format and schedule are required")
-        if event.ends_at <= event.starts_at:
-            raise EventNotPublishable("Event must end after it starts")
-        if event.event_format == EventFormat.IN_PERSON.value and not (
-            event.location and event.location.strip()
-        ):
-            raise EventNotPublishable("In-person events require a location")
-
+        _validate_publishable(event)
         event.status = EventStatus.PUBLISHED.value
+        return True
+
+
+def cancel_event(
+    sessions: sessionmaker[Session], event_id: int, organizer_id: str, reason: str
+) -> bool:
+    """Cancel an event and all active participation in one SQLite transaction."""
+    if not organizer_id.strip():
+        raise ValueError("organizer_id cannot be empty")
+    cleaned_reason = reason.strip()
+    if not 1 <= len(cleaned_reason) <= 500:
+        raise ValueError("Cancellation reason is required (1-500 characters)")
+    with sessions.begin() as session:
+        session.connection().exec_driver_sql("BEGIN IMMEDIATE")
+        event = session.get(Event, event_id)
+        if event is None:
+            raise EventNotFound("Event does not exist")
+        if event.organizer_id != organizer_id.strip():
+            raise EventForbidden("Only the event organizer can cancel this event")
+        if event.status == EventStatus.CANCELLED.value:
+            return False
+        event.status = EventStatus.CANCELLED.value
+        event.cancellation_reason = cleaned_reason
+        active = session.scalars(
+            select(Registration).where(
+                Registration.event_id == event_id,
+                Registration.status.in_((RegistrationStatus.CONFIRMED.value, RegistrationStatus.WAITLISTED.value)),
+            )
+        ).all()
+        for item in active:
+            item.status = RegistrationStatus.CANCELLED.value
+        offers = session.scalars(
+            select(WaitlistOffer).join(Registration, WaitlistOffer.registration_id == Registration.id).where(
+                Registration.event_id == event_id,
+                WaitlistOffer.status == WaitlistOfferStatus.PENDING.value,
+            )
+        ).all()
+        for offer in offers:
+            offer.status = WaitlistOfferStatus.CANCELLED.value
         return True

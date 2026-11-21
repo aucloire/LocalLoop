@@ -13,7 +13,8 @@ info:
     Participant self-registration creates accounts with Argon2id password
     hashes. Login issues one-hour JWTs using a server-side signing secret.
     Organizer self-enrollment is not available.
-    Event catalog response fields will expand separately.
+    Event catalog and organizer draft editing support richer schedule and search fields.
+    Published event edits are deliberately disabled; organizers may cancel events.
 tags:
   - name: Health
   - name: Events
@@ -63,7 +64,7 @@ paths:
       tags: [Authentication]
       operationId: register_account
       x-implementation-status: implemented
-      summary: Register a participant account
+      summary: Register a participant or organizer account
       description: Creates a participant account; public role assignment is prohibited.
       requestBody:
         required: true
@@ -118,6 +119,29 @@ paths:
       operationId: list_events
       x-implementation-status: implemented
       summary: List published events
+      description: Published event listing; timestamps are normalized to UTC.
+      parameters:
+        - name: q
+          in: query
+          schema: {type: string, maxLength: 100}
+          description: Case-insensitive title or description search
+        - name: category
+          in: query
+          schema: {type: string, maxLength: 64}
+        - name: event_format
+          in: query
+          schema: {type: string, enum: [in_person, online]}
+        - name: location
+          in: query
+          schema: {type: string, maxLength: 100}
+        - name: starts_from
+          in: query
+          schema: {type: string, format: date-time}
+          description: Inclusive offset-aware timestamp
+        - name: starts_before
+          in: query
+          schema: {type: string, format: date-time}
+          description: Exclusive offset-aware timestamp
       responses:
         '200':
           description: Published events
@@ -167,6 +191,65 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EventSummary'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Events]
+      operationId: update_event_draft
+      x-implementation-status: implemented
+      summary: Update an unpublished draft owned by the organizer
+      description: Only draft events can be changed. Fields omitted from the request remain unchanged.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventUpdateRequest'
+      responses:
+        '200':
+          description: Draft updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventUpdateResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/events/{event_id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    post:
+      tags: [Events]
+      operationId: cancel_event
+      x-implementation-status: implemented
+      summary: Cancel an event and its active registrations
+      description: Organizers may cancel their own events; cancellation preserves history and is idempotent.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventCancellationRequest'
+      responses:
+        '200':
+          description: Event cancelled or already cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventCancellationResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
   /api/events/{event_id}/publish:
@@ -442,6 +525,11 @@ components:
           writeOnly: true
           minLength: 12
           maxLength: 128
+        role:
+          type: string
+          enum: [participant, organizer]
+          default: participant
+          description: One account has one selected role; organizer signup does not grant access to other organizers' events.
     AccountLoginRequest:
       type: object
       additionalProperties: false
@@ -468,7 +556,7 @@ components:
           format: email
         role:
           type: string
-          const: participant
+          enum: [participant, organizer]
     AccessTokenResponse:
       type: object
       required: [access_token, token_type, expires_in]
@@ -519,6 +607,51 @@ components:
         location:
           type: [string, 'null']
           maxLength: 240
+        category:
+          type: [string, 'null']
+          maxLength: 64
+        description:
+          type: [string, 'null']
+          maxLength: 2000
+        registration_opens_at:
+          type: [string, 'null']
+          format: date-time
+        registration_closes_at:
+          type: [string, 'null']
+          format: date-time
+    EventUpdateRequest:
+      type: object
+      additionalProperties: false
+      description: Any omitted field stays unchanged; only draft events may be updated.
+      properties:
+        title: {type: string, minLength: 1, maxLength: 200}
+        capacity: {type: integer, minimum: 1}
+        waitlist_enabled: {type: boolean}
+        event_format: {type: [string, 'null'], enum: [in_person, online, null]}
+        starts_at: {type: [string, 'null'], format: date-time}
+        ends_at: {type: [string, 'null'], format: date-time}
+        location: {type: [string, 'null'], maxLength: 240}
+        category: {type: [string, 'null'], maxLength: 64}
+        description: {type: [string, 'null'], maxLength: 2000}
+        registration_opens_at: {type: [string, 'null'], format: date-time}
+        registration_closes_at: {type: [string, 'null'], format: date-time}
+    EventUpdateResult:
+      type: object
+      required: [status]
+      properties:
+        status: {type: string, const: draft}
+    EventCancellationRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 500}
+    EventCancellationResult:
+      type: object
+      required: [status, changed]
+      properties:
+        status: {type: string, const: cancelled}
+        changed: {type: boolean}
     EventDraftResult:
       type: object
       required: [id, status]
@@ -539,7 +672,7 @@ components:
           type: boolean
     EventSummary:
       type: object
-      description: Minimal event fields; schedule and location will be specified with the catalog feature
+      description: Public published-event data with optional UTC schedule and location fields
       required: [id, title, capacity, waitlist_enabled, status]
       properties:
         id:
@@ -554,6 +687,14 @@ components:
         status:
           type: string
           enum: [published]
+        category: {type: [string, 'null'], maxLength: 64}
+        description: {type: [string, 'null'], maxLength: 2000}
+        event_format: {type: [string, 'null'], enum: [in_person, online, null]}
+        starts_at: {type: [string, 'null'], format: date-time}
+        ends_at: {type: [string, 'null'], format: date-time}
+        location: {type: [string, 'null'], maxLength: 240}
+        registration_opens_at: {type: [string, 'null'], format: date-time}
+        registration_closes_at: {type: [string, 'null'], format: date-time}
     EventListResponse:
       type: object
       required: [items]
