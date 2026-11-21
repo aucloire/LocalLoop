@@ -2,6 +2,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.application.waitlist_offers import allocate_waitlist_offers, utc_now
+from app.application.audience import validate_interest_answers, save_interest_answers
 from app.domain.models import (
     Event,
     EventStatus,
@@ -38,9 +39,13 @@ def register_participant(
     participant_id: str,
     *,
     join_waitlist: bool = False,
+    interest_answers: list[tuple[int, str]] | None = None,
+    interest_consent: bool = False,
 ) -> int:
     if not participant_id.strip():
         raise ValueError("participant_id cannot be empty")
+    if interest_answers and not interest_consent:
+        raise ValueError("Interest answers require explicit consent")
 
     with sessions() as session:
         with session.begin():
@@ -57,6 +62,8 @@ def register_participant(
                 raise RegistrationClosed("Registration has not opened")
             if event.registration_closes_at is not None and now >= event.registration_closes_at:
                 raise RegistrationClosed("Registration has closed")
+            answers = interest_answers or []
+            validate_interest_answers(session, event_id, answers)
             allocate_waitlist_offers(session, event_id, now)
 
             existing_registration_id = session.scalar(
@@ -118,6 +125,7 @@ def register_participant(
             )
             session.add(registration)
             session.flush()
+            save_interest_answers(session, registration.id, answers)
             return registration.id
 
 

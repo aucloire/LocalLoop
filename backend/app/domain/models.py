@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, func
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -191,3 +191,34 @@ class AuthRateLimit(Base):
 
 
 Index("ix_auth_rate_limits_expires_at", AuthRateLimit.expires_at)
+
+
+class InterestQuestion(Base):
+    """Optional immutable single-choice question configured on an event draft."""
+
+    __tablename__ = "interest_questions"
+    __table_args__ = (
+        UniqueConstraint("event_id", "prompt", name="uq_interest_question_event_prompt"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id"), nullable=False)
+    prompt: Mapped[str] = mapped_column(String(240), nullable=False)
+    options_json: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class InterestResponse(Base):
+    """One consented answer per registration/question; never exposed as a roster."""
+
+    __tablename__ = "interest_responses"
+    __table_args__ = (
+        UniqueConstraint("registration_id", "question_id", name="uq_interest_response_registration_question"),
+        CheckConstraint("consented = 1", name="ck_interest_response_consented"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    registration_id: Mapped[int] = mapped_column(ForeignKey("registrations.id"), nullable=False)
+    question_id: Mapped[int] = mapped_column(ForeignKey("interest_questions.id"), nullable=False)
+    answer: Mapped[str] = mapped_column(String(80), nullable=False)
+    consented: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.current_timestamp())

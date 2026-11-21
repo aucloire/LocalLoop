@@ -122,7 +122,9 @@ def test_catalog_does_not_expose_partner_route_without_auth(
 ) -> None:
     client, _ = catalog
 
-    # An unconfigured partner API fails closed; configured access requires a key.
+    # Test both configurations independently of secrets loaded from .env.
+    monkeypatch.delenv("LOCALLOOP_PARTNER_AERIVA_API_KEY", raising=False)
+    monkeypatch.delenv("LOCALLOOP_PARTNER_COURTSLOT_API_KEY", raising=False)
     assert client.get("/api/public/events").status_code == 503
     monkeypatch.setenv(
         "LOCALLOOP_PARTNER_AERIVA_API_KEY", "test-key-for-aeriva-with-more-than-32-bytes",

@@ -3,11 +3,12 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Path
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.auth import ApiError, AuthError, get_current_principal
 from app.api.events import get_sessions
+from app.application.audience import InvalidInterestAnswers, revoke_interest_consent
 from app.application.reconfirmations import (
     ReconfirmationUnavailable,
     respond_to_reconfirmation,
@@ -34,10 +35,25 @@ from app.infrastructure.auth import Principal, UserRole
 router = APIRouter(tags=["Participation"])
 
 
+class InterestAnswer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question_id: int = Field(ge=1)
+    answer: str = Field(min_length=1, max_length=80)
+
+
 class RegistrationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     join_waitlist: bool = False
+    interest_consent: bool = False
+    interest_answers: list[InterestAnswer] = Field(default_factory=list, max_length=3)
+
+    @model_validator(mode="after")
+    def require_explicit_consent(self) -> "RegistrationRequest":
+        if self.interest_answers and not self.interest_consent:
+            raise ValueError("Explicit interest_consent is required to submit optional answers")
+        return self
 
 
 class RegistrationResult(BaseModel):
@@ -99,6 +115,7 @@ def error_response(status: int, code: str, message: str) -> JSONResponse:
         403: {"model": ApiError},
         404: {"model": ApiError},
         409: {"model": ApiError},
+        422: {"model": ApiError},
     },
 )
 def create_registration(
@@ -113,7 +130,11 @@ def create_registration(
             event_id,
             participant.user_id,
             join_waitlist=body.join_waitlist,
+            interest_answers=[(item.question_id, item.answer) for item in body.interest_answers],
+            interest_consent=body.interest_consent,
         )
+    except InvalidInterestAnswers:
+        return error_response(422, "INVALID_INTEREST_ANSWERS", "Invalid interest question or option")
     except EventNotFound:
         return error_response(404, "EVENT_NOT_FOUND", "Event not found")
     except RegistrationClosed:
@@ -234,3 +255,20 @@ def accept_my_waitlist_offer(
     except WaitlistOfferUnavailable:
         return error_response(409, "OFFER_UNAVAILABLE", "Waitlist offer is not active")
     return OfferAcceptanceResult(accepted=accepted)
+
+
+@router.delete(
+    "/api/registrations/me/{registration_id}/interest-answers",
+    status_code=204,
+    operation_id="revoke_interest_answers",
+    responses={401: {"model": ApiError}, 403: {"model": ApiError}, 404: {"model": ApiError}},
+)
+def delete_my_interest_answers(
+    registration_id: Annotated[int, Path(ge=1)],
+    participant: Annotated[Principal, Depends(require_participant_account)],
+    sessions: Annotated[sessionmaker[Session], Depends(get_sessions)],
+) -> Response:
+    result = revoke_interest_consent(sessions, registration_id, participant.user_id)
+    if result is None:
+        return error_response(404, "REGISTRATION_NOT_FOUND", "Registration not found")
+    return Response(status_code=204)
