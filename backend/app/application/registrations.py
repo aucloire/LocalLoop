@@ -1,7 +1,15 @@
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.domain.models import Event, EventStatus, Registration, RegistrationStatus
+from app.application.waitlist_offers import allocate_waitlist_offers, utc_now
+from app.domain.models import (
+    Event,
+    EventStatus,
+    Registration,
+    RegistrationStatus,
+    WaitlistOffer,
+    WaitlistOfferStatus,
+)
 
 
 class RegistrationError(Exception):
@@ -44,6 +52,7 @@ def register_participant(
                 raise EventNotFound("Event does not exist")
             if event.status != EventStatus.PUBLISHED.value:
                 raise RegistrationClosed("Event is not published")
+            allocate_waitlist_offers(session, event_id, utc_now())
 
             existing_registration_id = session.scalar(
                 select(Registration.id).where(
@@ -78,8 +87,17 @@ def register_participant(
                 if event.waitlist_enabled
                 else None
             )
+            reserved_count = session.scalar(
+                select(func.count(WaitlistOffer.id))
+                .join(Registration, WaitlistOffer.registration_id == Registration.id)
+                .where(
+                    Registration.event_id == event_id,
+                    WaitlistOffer.status == WaitlistOfferStatus.PENDING.value,
+                )
+            )
             direct_seat_available = (
-                confirmed_count < event.capacity and waiting_participant_id is None
+                confirmed_count + reserved_count < event.capacity
+                and waiting_participant_id is None
             )
             if direct_seat_available:
                 status = RegistrationStatus.CONFIRMED.value
@@ -140,4 +158,14 @@ def cancel_registration(
                 return False
 
             registration.status = RegistrationStatus.CANCELLED.value
+            pending_offers = session.scalars(
+                select(WaitlistOffer).where(
+                    WaitlistOffer.registration_id == registration.id,
+                    WaitlistOffer.status == WaitlistOfferStatus.PENDING.value,
+                )
+            ).all()
+            for offer in pending_offers:
+                offer.status = WaitlistOfferStatus.CANCELLED.value
+            session.flush()
+            allocate_waitlist_offers(session, event_id, utc_now())
             return True

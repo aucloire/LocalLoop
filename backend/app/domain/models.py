@@ -67,3 +67,38 @@ Index(
         (RegistrationStatus.CONFIRMED.value, RegistrationStatus.WAITLISTED.value)
     ),
 )
+
+
+class WaitlistOfferStatus(StrEnum):
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    EXPIRED = "expired"
+    CANCELLED = "cancelled"
+
+
+class WaitlistOffer(Base):
+    __tablename__ = "waitlist_offers"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('pending', 'accepted', 'expired', 'cancelled')",
+            name="ck_waitlist_offers_status",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    registration_id: Mapped[int] = mapped_column(ForeignKey("registrations.id"))
+    status: Mapped[str] = mapped_column(
+        String(16), default=WaitlistOfferStatus.PENDING.value
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.current_timestamp()
+    )
+
+
+Index(
+    "uq_waitlist_offers_pending_registration",
+    WaitlistOffer.registration_id,
+    unique=True,
+    sqlite_where=WaitlistOffer.status == WaitlistOfferStatus.PENDING.value,
+)
