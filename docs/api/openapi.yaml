@@ -287,6 +287,30 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /api/waitlist-offers/me:
+    get:
+      tags: [Participation]
+      operationId: list_my_waitlist_offers
+      x-implementation-status: implemented
+      summary: List my unexpired pending seat offers
+      description: |
+        Lists only active pending offers belonging to the authenticated
+        participant's current waitlisted registrations in published events.
+        Expired offers are omitted, but this read-only route does not
+        reconcile expiry or allocate new offers. No participant ID is accepted.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Pending offers ordered by expiry time
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingWaitlistOffersResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/waitlist-offers/{offer_id}/accept:
     parameters:
       - $ref: '#/components/parameters/OfferId'
@@ -568,6 +592,31 @@ components:
           enum: [attending, not_attending, unsure]
         changed:
           type: boolean
+    PendingWaitlistOffer:
+      type: object
+      required: [id, event_id, status, expires_at]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        event_id:
+          type: integer
+          minimum: 1
+        status:
+          type: string
+          const: pending
+        expires_at:
+          type: string
+          format: date-time
+          description: UTC timestamp
+    PendingWaitlistOffersResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PendingWaitlistOffer'
     OfferAcceptanceResult:
       type: object
       required: [accepted]

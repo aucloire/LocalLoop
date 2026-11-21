@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
@@ -13,6 +14,13 @@ from app.domain.models import (
 )
 
 OFFER_DURATION = timedelta(hours=24)
+
+
+@dataclass(frozen=True)
+class PendingWaitlistOffer:
+    id: int
+    event_id: int
+    expires_at: datetime
 
 
 class WaitlistOfferError(Exception):
@@ -179,3 +187,37 @@ def accept_waitlist_offer(
     if has_expired:
         raise WaitlistOfferExpired("Offer has expired")
     return True
+
+
+def list_pending_waitlist_offers(
+    sessions: sessionmaker[Session],
+    participant_id: str,
+    *,
+    now: datetime | None = None,
+) -> list[PendingWaitlistOffer]:
+    if not participant_id.strip():
+        raise ValueError("participant_id cannot be empty")
+
+    timestamp = utc_now(now)
+    with sessions() as session:
+        rows = session.execute(
+            select(WaitlistOffer.id, Registration.event_id, WaitlistOffer.expires_at)
+            .join(Registration, WaitlistOffer.registration_id == Registration.id)
+            .join(Event, Registration.event_id == Event.id)
+            .where(
+                Registration.participant_id == participant_id,
+                Registration.status == RegistrationStatus.WAITLISTED.value,
+                WaitlistOffer.status == WaitlistOfferStatus.PENDING.value,
+                WaitlistOffer.expires_at > timestamp,
+                Event.status == EventStatus.PUBLISHED.value,
+            )
+            .order_by(WaitlistOffer.expires_at, WaitlistOffer.id)
+        ).all()
+    return [
+        PendingWaitlistOffer(
+            id=offer_id,
+            event_id=event_id,
+            expires_at=expires_at.replace(tzinfo=UTC),
+        )
+        for offer_id, event_id, expires_at in rows
+    ]
