@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Path
@@ -25,6 +26,7 @@ from app.application.waitlist_offers import (
     WaitlistOfferNotFound,
     WaitlistOfferUnavailable,
     accept_waitlist_offer,
+    list_pending_waitlist_offers,
 )
 from app.domain.models import Registration, User
 from app.infrastructure.auth import Principal, UserRole
@@ -57,6 +59,17 @@ class ReconfirmationResult(BaseModel):
 
 class OfferAcceptanceResult(BaseModel):
     accepted: bool
+
+
+class PendingWaitlistOfferResult(BaseModel):
+    id: int
+    event_id: int
+    status: Literal["pending"] = "pending"
+    expires_at: datetime
+
+
+class PendingWaitlistOffersResponse(BaseModel):
+    items: list[PendingWaitlistOfferResult]
 
 
 def require_participant_account(
@@ -171,6 +184,29 @@ def reconfirm_my_attendance(
             409, "RECONFIRMATION_UNAVAILABLE", "A published event and confirmed registration are required"
         )
     return ReconfirmationResult(intent=body.intent, changed=changed)
+
+
+@router.get(
+    "/api/waitlist-offers/me",
+    response_model=PendingWaitlistOffersResponse,
+    operation_id="list_my_waitlist_offers",
+    responses={401: {"model": ApiError}, 403: {"model": ApiError}},
+)
+def list_my_waitlist_offers(
+    participant: Annotated[Principal, Depends(require_participant_account)],
+    sessions: Annotated[sessionmaker[Session], Depends(get_sessions)],
+) -> PendingWaitlistOffersResponse:
+    offers = list_pending_waitlist_offers(sessions, participant.user_id)
+    return PendingWaitlistOffersResponse(
+        items=[
+            PendingWaitlistOfferResult(
+                id=offer.id,
+                event_id=offer.event_id,
+                expires_at=offer.expires_at,
+            )
+            for offer in offers
+        ]
+    )
 
 
 @router.post(

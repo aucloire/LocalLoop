@@ -114,6 +114,13 @@ participant's attendance intention (`attending`, `not_attending`, or `unsure`).
 It never cancels the registration, including for `not_attending` and unanswered
 responses. Repeated identical responses are idempotent.
 
+`GET /api/waitlist-offers/me` returns the authenticated participant's
+unexpired pending offers, each containing an offer ID, event ID, pending status,
+and UTC expiry time. Only the caller's offers are visible. This read-only query
+does not expire old offers or allocate new ones; those state transitions happen
+in existing participation operations. It can return `{"items": []}` when
+there are no pending offers.
+
 `POST /api/waitlist-offers/{offer_id}/accept` accepts an unexpired seat offer
 owned by the authenticated participant. Other participants receive 404 without
 revealing the offer's ownership; expired or unavailable offers return 409.
