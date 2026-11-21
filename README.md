@@ -30,7 +30,7 @@ Only the core API and supporting infrastructure will run on the team's Armbian S
 
 ## Backend development
 
-The FastAPI backend exposes `GET /api/health`, `GET /api/events`, and `GET /api/events/{event_id}`.
+The FastAPI backend exposes `GET /api/health`, `GET /api/events`, `GET /api/events/{event_id}`, and the authenticated `GET /api/auth/me`.
 After installing the backend's development dependencies in a virtual environment, run tests from the repository root with `python -m pytest backend/tests`.
 
 For local API development, run `python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8765 --reload --reload-dir backend`.
@@ -39,6 +39,26 @@ Startup creates missing tables but does not migrate existing tables. Databases c
 The catalog is empty until event data is added.
 
 Event draft creation and publication are available as application services. Their HTTP write routes remain planned until verified organizer authentication is implemented.
+
+## Authentication foundation
+
+`GET /api/auth/me` verifies an HS256 JWT and returns the subject and role.
+The token must contain `sub` (1–64 characters), `role` (`participant` or
+`organizer`), `iat`, `exp`, `iss` (`localloop`), and `aud` (`localloop-api`).
+Signatures, expiration, issuer, and audience are verified; credentials and
+identity must never be accepted from request body fields.
+
+Configure `LOCALLOOP_JWT_SECRET` to a random secret of at least 32 UTF-8 bytes
+before making authenticated requests. For example, generate one locally with
+`python -c "import secrets; print(secrets.token_urlsafe(48))"` and store it in
+your environment or a private secrets file, **not** in Git. Without a configured
+secret, authenticated requests fail closed with HTTP 503; public routes still work.
+
+This release only verifies externally issued tokens; user accounts, password
+handling, and the token-issuing login endpoint have not been implemented. Do
+not use hard-coded test tokens or publish the shared secret to the Expo client.
+Organizer-only route dependencies are available for future authenticated
+write endpoints, which remain unavailable until fully wired.
 
 ## API contract
 
