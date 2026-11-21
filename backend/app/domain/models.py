@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, func
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -102,3 +102,25 @@ Index(
     unique=True,
     sqlite_where=WaitlistOffer.status == WaitlistOfferStatus.PENDING.value,
 )
+
+
+class AttendanceIntent(StrEnum):
+    ATTENDING = "attending"
+    NOT_ATTENDING = "not_attending"
+    UNSURE = "unsure"
+
+
+class Reconfirmation(Base):
+    __tablename__ = "reconfirmations"
+    __table_args__ = (
+        CheckConstraint(
+            "intent IN ('attending', 'not_attending', 'unsure')",
+            name="ck_reconfirmations_intent",
+        ),
+        UniqueConstraint("registration_id", name="uq_reconfirmations_registration"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    registration_id: Mapped[int] = mapped_column(ForeignKey("registrations.id"))
+    intent: Mapped[str] = mapped_column(String(16), nullable=False)
+    responded_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
