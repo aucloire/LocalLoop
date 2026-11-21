@@ -6,9 +6,10 @@ Future schema changes should add a new numbered migration, not edit this one.
 
 from sqlalchemy import Connection, Engine, inspect
 
-from app.domain.models import AuthRateLimit, Base
+from app.domain.models import AuthRateLimit, Base, InterestQuestion, InterestResponse
 
-CURRENT_SCHEMA_VERSION = 4
+CURRENT_SCHEMA_VERSION = 5
+AUDIENCE_TABLES = {"interest_questions", "interest_responses"}
 RATE_LIMIT_TABLE = AuthRateLimit.__tablename__
 VERSION_TABLE = "schema_migrations"
 
@@ -18,6 +19,8 @@ REQUIRED_UNIQUE_KEYS = {
     "users": {("email",)},
     "reconfirmations": {("registration_id",)},
     "attendance_records": {("event_id", "participant_id"), ("registration_id",)},
+    "interest_questions": {("event_id", "prompt")},
+    "interest_responses": {("registration_id", "question_id")},
 }
 
 EVENT_V3_ADDITIONS = {
@@ -71,7 +74,7 @@ def _verify_schema(connection: Connection, *, version: int = CURRENT_SCHEMA_VERS
     inspector = inspect(connection)
     tables = set(inspector.get_table_names())
     for name, table in Base.metadata.tables.items():
-        if version == 1 and name == RATE_LIMIT_TABLE:
+        if (version == 1 and name == RATE_LIMIT_TABLE) or (version < 5 and name in AUDIENCE_TABLES):
             continue
         if name not in tables:
             raise UnsupportedSchema(f"Missing LocalLoop table: {name}")
@@ -104,8 +107,8 @@ def _verify_schema(connection: Connection, *, version: int = CURRENT_SCHEMA_VERS
 
 
 def _upgrade_unversioned(connection: Connection, tables: set[str]) -> None:
-    known_tables = set(Base.metadata.tables) - {RATE_LIMIT_TABLE}
-    if RATE_LIMIT_TABLE in tables:
+    known_tables = set(Base.metadata.tables) - {RATE_LIMIT_TABLE} - AUDIENCE_TABLES
+    if RATE_LIMIT_TABLE in tables or (AUDIENCE_TABLES & tables):
         raise UnsupportedSchema("Unexpected unversioned rate-limit table")
     if tables and not (tables & known_tables):
         raise UnsupportedSchema("Database contains tables but no LocalLoop schema")
@@ -129,7 +132,7 @@ def _upgrade_unversioned(connection: Connection, tables: set[str]) -> None:
 
     # Create tables introduced since the legacy database was initialized.
     version_one_tables = [
-        table for table in Base.metadata.tables.values() if table.name != RATE_LIMIT_TABLE
+        table for table in Base.metadata.tables.values() if table.name != RATE_LIMIT_TABLE and table.name not in AUDIENCE_TABLES
     ]
     Base.metadata.create_all(connection, tables=version_one_tables, checkfirst=True)
     # create_all skips indexes when the legacy table already existed.
@@ -151,13 +154,13 @@ def migrate_database(engine: Engine) -> bool:
             connection.exec_driver_sql("BEGIN IMMEDIATE")
             tables = _tables(connection)
             versions = _applied_versions(connection, tables)
-            if versions == [1, 2, 3, CURRENT_SCHEMA_VERSION]:
+            if versions == [1, 2, 3, 4, CURRENT_SCHEMA_VERSION]:
                 _verify_schema(connection)
                 connection.commit()
                 return False
-            if versions not in ([], [1], [1, 2], [1, 2, 3]):
+            if versions not in ([], [1], [1, 2], [1, 2, 3], [1, 2, 3, 4]):
                 raise UnsupportedSchema(
-                    f"Unsupported schema history {versions}; expected [], [1], [1, 2], [1, 2, 3], or [1, 2, 3, 4]"
+                    f"Unsupported schema history {versions}; expected a sequential history through schema 5"
                 )
 
             if not versions:
@@ -192,11 +195,18 @@ def migrate_database(engine: Engine) -> bool:
                 _verify_schema(connection, version=3)
                 connection.exec_driver_sql("INSERT INTO schema_migrations (version) VALUES (3)")
 
-            # Version 4: optional display name for participant/organizer profiles.
-            if "full_name" not in _columns(connection, "users"):
-                connection.exec_driver_sql("ALTER TABLE users ADD COLUMN full_name VARCHAR(120)")
-            _verify_schema(connection, version=4)
-            connection.exec_driver_sql("INSERT INTO schema_migrations (version) VALUES (4)")
+            if 4 not in versions:
+                # Version 4: optional display name for participant/organizer profiles.
+                if "full_name" not in _columns(connection, "users"):
+                    connection.exec_driver_sql("ALTER TABLE users ADD COLUMN full_name VARCHAR(120)")
+                _verify_schema(connection, version=4)
+                connection.exec_driver_sql("INSERT INTO schema_migrations (version) VALUES (4)")
+
+            # Version 5: optional interest questions and consented answers.
+            InterestQuestion.__table__.create(connection, checkfirst=True)
+            InterestResponse.__table__.create(connection, checkfirst=True)
+            _verify_schema(connection, version=5)
+            connection.exec_driver_sql("INSERT INTO schema_migrations (version) VALUES (5)")
             connection.commit()
             return True
         except Exception:
@@ -209,7 +219,7 @@ def check_database_ready(engine: Engine) -> None:
     with engine.connect() as connection:
         tables = _tables(connection)
         versions = _applied_versions(connection, tables)
-        if versions != [1, 2, 3, CURRENT_SCHEMA_VERSION]:
+        if versions != [1, 2, 3, 4, CURRENT_SCHEMA_VERSION]:
             raise MigrationRequired(
                 "Database needs an explicit migration. Stop the API, "
                 "back up the SQLite file, then run "

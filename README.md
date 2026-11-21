@@ -9,8 +9,6 @@ LocalLoop is an event discovery and participation management platform for local 
 - `infra/` — Docker Compose, Nginx, and Cloudflare Tunnel configuration.
 - `docs/` — Architecture notes and API documentation.
 
-These directories will be created incrementally.
-
 ## Core capabilities
 
 - Event registration, cancellation, and capacity enforcement.
@@ -18,7 +16,7 @@ These directories will be created incrementally.
 - Attendance reconfirmation and event check-in.
 - Participation reporting and aggregated audience insights.
 
-## Planned stack
+## Technology stack
 
 - Backend: Python, FastAPI, Pydantic, SQLAlchemy, SQLite, Pytest.
 - Frontend: React Native and Expo.
@@ -62,7 +60,7 @@ secret, authenticated requests fail closed with HTTP 503; public routes still wo
 addresses and salted Argon2id password hashes. Passwords must contain 12–128
 characters. The response never includes password hashes. A signup can select
 `role: "participant"` or `role: "organizer"`; the API defaults to participant
-for legacy clients. The future signup UI must ask users to select one role.
+for legacy clients. Account registration supports selecting exactly one role.
 Each account has exactly one role, and it cannot be switched via the Profile UI
 or public HTTP API. Organizer accounts may manage **only their own events**;
 there is no multi-role membership or self-promotion of existing accounts.
@@ -188,13 +186,11 @@ rolls back and does not stamp the schema as migrated. Running it again against
 a current database is safe. The `--check` option is read-only and exits with a
 failure if the database is missing or requires an upgrade.
 
-The initial tracked migration reconciles old LocalLoop event columns, creates
-missing application tables, and restores required ORM indexes. Schema version
-2 adds the persistent `auth_rate_limits` table. After applying this feature,
-stop Uvicorn and explicitly migrate an existing version-1 database to version 2. It preserves
-existing event and participation records, but does not repair arbitrary
-manually modified, corrupt, or unrecognized schemas. Do not deploy this code
-against persistent STB data until you have an independently tested backup.
+Migrations reconcile legacy event columns, create application tables, and
+restore required indexes. Version 5 includes authentication rate limits, event
+metadata, account names, and consented interest responses. Existing event and
+participation data is preserved, but arbitrary manual schema changes or corrupt
+databases are not repaired. Verify a backup before upgrading persistent data.
 
 ## API contract
 
@@ -204,12 +200,7 @@ and cancellation, reconfirmation, and offer acceptance operations are
 implemented. Organizer event creation, publication, and check-in routes are
 also implemented. The partner API-key catalog is implemented.
 
-## Status
-
-Backend foundation is available. Frontend and deployment infrastructure are not yet implemented.
-
-
-## Backend event planning and CI (introduced in schema version 3)
+## Event planning, catalog filters, and CI
 
 GitHub Actions runs the full backend test suite, API contract checks, and a
 SQLite migration smoke test on pull requests and pushes to `main`.
@@ -238,8 +229,8 @@ check-in, and waitlist acceptance retain their existing service rules.
 
 **Database upgrade:** Stop Uvicorn, back up the exact SQLite file currently in
 use, then run `python -m app.cli.migrate --database <path>` from `backend/`.
-`--check` must report the current schema version (4 after Batch B) before restarting. No existing database
-is silently migrated on startup. Do not modify unrelated STB databases.
+`--check` must report schema version 5 before restarting. Existing databases
+are not silently migrated on startup. Do not modify unrelated STB databases.
 
 ## Partner catalog API (Aeriva and CourtSlot)
 
@@ -248,8 +239,8 @@ published, non-cancelled event catalog data to named partner services. The
 endpoints require an `X-API-Key` HTTP header, **not** a participant/organizer JWT.
 They support the same search filters and event response fields as their
 `/api/events` equivalents; no user accounts, participant IDs, individual
-registrations, interest responses, or check-ins are returned. No database
-migration is necessary for this release.
+registrations, interest responses, or check-ins are returned. These read-only
+endpoints do not require additional database tables.
 
 Set `LOCALLOOP_PARTNER_AERIVA_API_KEY` and
 `LOCALLOOP_PARTNER_COURTSLOT_API_KEY` to **different**, randomly generated
@@ -264,7 +255,7 @@ keys to external teams.
 See [`docs/integrations/partner-catalog.md`](docs/integrations/partner-catalog.md)
 for the partner-facing API contract, request examples, and response semantics.
 
-## Batch B: account profiles, registration history and organizer read APIs
+## Account profiles, registration history, and organizer read APIs
 
 `POST /api/auth/register` now optionally accepts `full_name` (1–120 visible
 characters after trimming). Existing accounts have `null` names until set.
@@ -290,7 +281,7 @@ Organizer-only:
   IDs, optional names, registration states, reconfirmation and check-in; no emails.
 - `GET /api/events/{event_id}/participation-summary` — owner-only capacity,
   registrations, pending offers, reconfirmation and attendance totals. This is
-  operational reporting, not the later privacy-aggregated Audience Evidence API.
+  operational reporting, distinct from privacy-aggregated Audience Evidence.
 
 All read endpoints reject nonexistent/stale accounts and enforce the immutable
 single stored role. The event roster is not accessible through the public or
@@ -298,7 +289,7 @@ partner catalog. Lists are currently unpaginated for the MVP.
 
 **Schema migration:** Stop the API, back up the exact SQLite file, and run the
 existing `app.cli.migrate --database <path>` command followed by `--check`.
-The expected schema version is **4**. Existing profiles are preserved; the new
+The expected schema version is **5**. Existing profiles are preserved; the
 `users.full_name` column is nullable. Old databases do not upgrade at startup.
 
 ### Local environment file
@@ -318,6 +309,35 @@ Get-Content .env | ForEach-Object {
 }
 ```
 
-The same environment variable names will be used by Docker Compose later.
+The same environment variable names are reserved for Docker Compose configuration.
 Never commit `.env`, real secrets, or a production database. Empty secret values
 do **not** enable authentication and must be replaced before API usage.
+
+## Audience Insights & Evidence
+
+Organizers can add up to three immutable single-choice interest questions to an
+owned **draft** event using `POST /api/events/{event_id}/interest-questions`.
+Published questions can be read with `GET /api/events/{event_id}/interest-questions`,
+while own draft questions can be viewed through
+`GET /api/organizer/events/{event_id}/interest-questions`.
+
+Participants may include `interest_consent: true` and optional `interest_answers`
+when registering. Registration without answers still works, and nonconsented or
+invalid answers are rejected atomically. Participants may permanently erase
+answers via `DELETE /api/registrations/me/{registration_id}/interest-answers`.
+
+Organizers can access `GET /api/events/{event_id}/audience-summary` for
+registration trends, reconfirmation and attendance totals, and `GET
+/api/events/{event_id}/audience-evidence` for a **private** aggregated evidence
+response. These endpoints never expose individual interest responses. Counts
+for a question are fully suppressed when fewer than five consenting active
+registrations respond or any nonempty option group is smaller than five.
+Attendance rates and no-show counts are withheld until a published event ends.
+The separate Aeriva/CourtSlot partner catalog remains event-metadata-only.
+
+Read [`docs/audience/insights-and-evidence.md`](docs/audience/insights-and-evidence.md)
+for request examples, field definitions, consent semantics, and privacy limits.
+
+**Data storage:** Interest questions, consented answers, and privacy-safe
+reports use the database managed by `app.cli.migrate`. The current schema
+version is **5**; existing databases require an explicit migration and backup.

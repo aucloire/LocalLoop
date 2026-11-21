@@ -156,3 +156,30 @@ def test_all_component_references_resolve() -> None:
                 walk(child)
 
     walk(contract)
+
+
+def test_audience_insights_api_contract_and_privacy_boundaries() -> None:
+    contract = load_contract()
+    paths = contract["paths"]
+    audience_operations = {
+        ("/api/events/{event_id}/interest-questions", "post"): True,
+        ("/api/events/{event_id}/interest-questions", "get"): False,
+        ("/api/organizer/events/{event_id}/interest-questions", "get"): True,
+        ("/api/events/{event_id}/audience-summary", "get"): True,
+        ("/api/events/{event_id}/audience-evidence", "get"): True,
+        ("/api/registrations/me/{registration_id}/interest-answers", "delete"): True,
+    }
+    for (path, method), restricted in audience_operations.items():
+        operation = paths[path][method]
+        assert operation["x-implementation-status"] == "implemented"
+        assert operation.get("security") == ([{"bearerAuth": []}] if restricted else None)
+    request = contract["components"]["schemas"]["RegistrationRequest"]
+    assert "interest_consent" in request["properties"]
+    assert "interest_answers" in request["properties"]
+    report = contract["components"]["schemas"]["AudienceSummary"]
+    assert "interest_min_group_size" in report["required"]
+    assert "registration_trend" in report["required"]
+    assert "no_show" in report["required"]
+    assert contract["components"]["schemas"]["InterestDistribution"]["properties"]["suppressed"]["type"] == "boolean"
+    for endpoint in ("/api/public/events", "/api/public/events/{event_id}"):
+        assert paths[endpoint]["get"]["security"] == [{"partnerApiKey": []}]

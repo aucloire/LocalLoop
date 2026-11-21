@@ -281,7 +281,7 @@ def test_explicit_migration_upgrades_version_one_database_without_data_loss(tmp_
     path = tmp_path / "previous.sqlite3"
     engine = create_sqlite_engine(path)
     try:
-        version_one = [table for table in Base.metadata.tables.values() if table.name != "auth_rate_limits"]
+        version_one = [table for table in Base.metadata.tables.values() if table.name not in {"auth_rate_limits", "interest_questions", "interest_responses"}]
         with engine.begin() as conn:
             Base.metadata.create_all(conn, tables=version_one)
             conn.exec_driver_sql("CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
@@ -293,7 +293,7 @@ def test_explicit_migration_upgrades_version_one_database_without_data_loss(tmp_
         assert migrate_database(engine) is False
         check_database_ready(engine)
         with engine.connect() as conn:
-            assert conn.exec_driver_sql("SELECT version FROM schema_migrations ORDER BY version").fetchall() == [(1,), (2,), (3,), (4,)]
+            assert conn.exec_driver_sql("SELECT version FROM schema_migrations ORDER BY version").fetchall() == [(1,), (2,), (3,), (4,), (5,)]
             assert conn.exec_driver_sql("SELECT title FROM events WHERE id=7").scalar_one() == "Keep this event"
             assert "auth_rate_limits" in set(Base.metadata.tables)
         with create_session_factory(engine)() as session:
@@ -306,7 +306,7 @@ def test_invalid_version_one_upgrade_rolls_back_version_two_stamp(tmp_path: Path
     path = tmp_path / "broken.sqlite3"
     engine = create_sqlite_engine(path)
     try:
-        version_one = [table for table in Base.metadata.tables.values() if table.name != "auth_rate_limits"]
+        version_one = [table for table in Base.metadata.tables.values() if table.name not in {"auth_rate_limits", "interest_questions", "interest_responses"}]
         with engine.begin() as conn:
             Base.metadata.create_all(conn, tables=version_one)
             conn.exec_driver_sql("CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
@@ -365,7 +365,7 @@ def test_api_startup_refuses_unmigrated_version_one_database(
     try:
         version_one = [
             table for table in Base.metadata.tables.values()
-            if table.name != "auth_rate_limits"
+            if table.name not in {"auth_rate_limits", "interest_questions", "interest_responses"}
         ]
         with engine.begin() as conn:
             Base.metadata.create_all(conn, tables=version_one)

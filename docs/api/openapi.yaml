@@ -12,7 +12,7 @@ info:
     organizer authorization; organizer accounts are provisioned offline.
     Participant self-registration creates accounts with Argon2id password
     hashes. Login issues one-hour JWTs using a server-side signing secret.
-    Organizer self-enrollment is not available.
+    Accounts select exactly one role during registration.
     Event catalog and organizer draft editing support richer schedule and search fields.
     Published event edits are deliberately disabled; organizers may cancel events.
 tags:
@@ -21,6 +21,7 @@ tags:
   - name: Authentication
   - name: Participation
   - name: Partner Catalog
+  - name: Audience Insights
 paths:
   /api/health:
     get:
@@ -65,7 +66,7 @@ paths:
       operationId: register_account
       x-implementation-status: implemented
       summary: Register a participant or organizer account
-      description: Creates a participant account; public role assignment is prohibited.
+      description: Public signup selects one immutable role (participant or organizer).
       requestBody:
         required: true
         content:
@@ -280,6 +281,32 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /api/events/{event_id}/interest-questions:
+    parameters: [{'$ref': '#/components/parameters/EventId'}]
+    get:
+      tags: [Audience Insights]
+      operationId: list_published_interest_questions
+      x-implementation-status: implemented
+      summary: List optional single-choice questions for a published event
+      responses:
+        '200': {description: Published questions, content: {application/json: {schema: {'$ref': '#/components/schemas/InterestQuestionsResponse'}}}}
+        '404': {'$ref': '#/components/responses/NotFound'}
+    post:
+      tags: [Audience Insights]
+      operationId: add_event_interest_question
+      x-implementation-status: implemented
+      summary: Add one single-choice interest question to an owned event draft
+      description: Up to three questions per draft; 2–6 unique options. Questions become immutable when published.
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {'$ref': '#/components/schemas/InterestQuestionRequest'}}}
+      responses:
+        '201': {description: New question, content: {application/json: {schema: {'$ref': '#/components/schemas/InterestQuestionItem'}}}}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '403': {'$ref': '#/components/responses/Forbidden'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+        '409': {'$ref': '#/components/responses/Conflict'}
   /api/events/{event_id}/registrations:
     parameters:
       - $ref: '#/components/parameters/EventId'
@@ -294,6 +321,8 @@ paths:
         accepted in the request body. Joining the waitlist requires explicit
         opt-in and an enabled waitlist.
         A pending offer reserves capacity and prevents overbooking.
+        Optional interest_answers require explicit interest_consent=true. Responses
+        are stored atomically with the registration and never returned to organizers.
       security:
         - bearerAuth: []
       requestBody:
@@ -374,6 +403,24 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /api/registrations/me/{registration_id}/interest-answers:
+    parameters:
+      - name: registration_id
+        in: path
+        required: true
+        schema: {type: integer, minimum: 1}
+    delete:
+      tags: [Audience Insights]
+      operationId: revoke_interest_answers
+      x-implementation-status: implemented
+      summary: Permanently erase the current participant's optional interest answers
+      description: Idempotent for the owner, including cancelled registration history.
+      security: [{bearerAuth: []}]
+      responses:
+        '204': {description: Answers erased or already absent}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '403': {'$ref': '#/components/responses/Forbidden'}
+        '404': {'$ref': '#/components/responses/NotFound'}
   /api/waitlist-offers/me:
     get:
       tags: [Participation]
@@ -591,6 +638,45 @@ paths:
           schema: {type: integer, minimum: 1}
       responses:
         '200': {description: Registration detail, content: {application/json: {schema: {'$ref': '#/components/schemas/MyRegistration'}}}}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '403': {'$ref': '#/components/responses/Forbidden'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+  /api/organizer/events/{event_id}/interest-questions:
+    parameters: [{'$ref': '#/components/parameters/EventId'}]
+    get:
+      tags: [Audience Insights]
+      operationId: list_organizer_interest_questions
+      x-implementation-status: implemented
+      summary: List configured questions on an owned event (including drafts)
+      security: [{bearerAuth: []}]
+      responses:
+        '200': {description: Own questions, content: {application/json: {schema: {'$ref': '#/components/schemas/InterestQuestionsResponse'}}}}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '403': {'$ref': '#/components/responses/Forbidden'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+  /api/events/{event_id}/audience-summary:
+    parameters: [{'$ref': '#/components/parameters/EventId'}]
+    get:
+      tags: [Audience Insights]
+      operationId: get_event_audience_summary
+      x-implementation-status: implemented
+      summary: Owner-only registration/attendance metrics and privacy-gated interest aggregates
+      security: [{bearerAuth: []}]
+      responses:
+        '200': {description: Audience summary, content: {application/json: {schema: {'$ref': '#/components/schemas/AudienceSummary'}}}}
+        '401': {'$ref': '#/components/responses/Unauthorized'}
+        '403': {'$ref': '#/components/responses/Forbidden'}
+        '404': {'$ref': '#/components/responses/NotFound'}
+  /api/events/{event_id}/audience-evidence:
+    parameters: [{'$ref': '#/components/parameters/EventId'}]
+    get:
+      tags: [Audience Insights]
+      operationId: get_event_audience_evidence
+      x-implementation-status: implemented
+      summary: Owner-only aggregated evidence for external proposals, not a publicly shared report
+      security: [{bearerAuth: []}]
+      responses:
+        '200': {description: Privacy-gated evidence, content: {application/json: {schema: {'$ref': '#/components/schemas/AudienceEvidence'}}}}
         '401': {'$ref': '#/components/responses/Unauthorized'}
         '403': {'$ref': '#/components/responses/Forbidden'}
         '404': {'$ref': '#/components/responses/NotFound'}
@@ -984,13 +1070,114 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/EventSummary'
+    InterestQuestionRequest:
+      type: object
+      additionalProperties: false
+      required: [prompt, options]
+      properties:
+        prompt: {type: string, minLength: 1, maxLength: 240}
+        options:
+          type: array
+          minItems: 2
+          maxItems: 6
+          uniqueItems: true
+          items: {type: string, minLength: 1, maxLength: 80}
+    InterestQuestionItem:
+      type: object
+      required: [id, event_id, prompt, options]
+      properties:
+        id: {type: integer, minimum: 1}
+        event_id: {type: integer, minimum: 1}
+        prompt: {type: string}
+        options: {type: array, items: {type: string}}
+    InterestQuestionsResponse:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {'$ref': '#/components/schemas/InterestQuestionItem'}}
+    InterestAnswer:
+      type: object
+      additionalProperties: false
+      required: [question_id, answer]
+      properties:
+        question_id: {type: integer, minimum: 1}
+        answer: {type: string, minLength: 1, maxLength: 80}
+    InterestDistribution:
+      type: object
+      required: [question_id, prompt, suppressed, respondents, option_counts]
+      description: |
+        Suppressed when fewer than five consenting active registrations answer,
+        or any non-empty option group has fewer than five. Suppressed
+        respondents and counts are null, never zero or an identifiable value.
+      properties:
+        question_id: {type: integer, minimum: 1}
+        prompt: {type: string}
+        suppressed: {type: boolean}
+        respondents: {type: [integer, 'null'], minimum: 0}
+        option_counts:
+          type: [object, 'null']
+          additionalProperties: {type: integer, minimum: 0}
+    RegistrationTrendPoint:
+      type: object
+      required: [date, registrations]
+      properties:
+        date: {type: string, format: date}
+        registrations: {type: integer, minimum: 0}
+    AudienceSummary:
+      type: object
+      description: |
+        Owner-only totals for current registrations and historical check-ins.
+        Attendance rate and no-show are null until a published event has ended;
+        cancelled events never claim a no-show metric. Interest counts use
+        only consented answers from confirmed or waitlisted registrations.
+      required: [event_id, event_title, event_status, total_registrations,
+                 confirmed, waitlisted, cancelled, checked_in, attendance_eligible,
+                 attendance_rate_percent, no_show, reconfirmed_attending,
+                 reconfirmed_not_attending, reconfirmed_unsure,
+                 reconfirmation_unanswered, registration_trend,
+                 interest_population, interest_min_group_size, interests]
+      properties:
+        event_id: {type: integer}
+        event_title: {type: string}
+        event_status: {type: string, enum: [draft, published, cancelled]}
+        total_registrations: {type: integer}
+        confirmed: {type: integer}
+        waitlisted: {type: integer}
+        cancelled: {type: integer}
+        checked_in: {type: integer}
+        attendance_eligible: {type: integer}
+        attendance_rate_percent: {type: [number, 'null']}
+        no_show: {type: [integer, 'null']}
+        reconfirmed_attending: {type: integer, minimum: 0}
+        reconfirmed_not_attending: {type: integer, minimum: 0}
+        reconfirmed_unsure: {type: integer, minimum: 0}
+        reconfirmation_unanswered: {type: integer, minimum: 0}
+        registration_trend:
+          type: array
+          items: {'$ref': '#/components/schemas/RegistrationTrendPoint'}
+        interest_population: {type: string, const: active_confirmed_and_waitlisted}
+        interest_min_group_size: {type: integer, const: 5}
+        interests: {type: array, items: {'$ref': '#/components/schemas/InterestDistribution'}}
+    AudienceEvidence:
+      allOf:
+        - {'$ref': '#/components/schemas/AudienceSummary'}
+      description: Owner-only aggregate for drafting external evidence. Not a shareable public endpoint.
     RegistrationRequest:
       type: object
       additionalProperties: false
+      description: Optional interest answers require explicit opt-in; registration works without them.
       properties:
         join_waitlist:
           type: boolean
           default: false
+        interest_consent:
+          type: boolean
+          default: false
+          description: Consent for storing optional interest answers and privacy-gated aggregate reporting.
+        interest_answers:
+          type: array
+          maxItems: 3
+          items: {'$ref': '#/components/schemas/InterestAnswer'}
     RegistrationResult:
       type: object
       required: [id, event_id, status]
