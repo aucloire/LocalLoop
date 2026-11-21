@@ -3,8 +3,8 @@ from getpass import getpass
 from pathlib import Path
 
 from app.application.accounts import AccountAlreadyExists, provision_organizer
-from app.domain.models import Base
 from app.infrastructure.database import create_session_factory, create_sqlite_engine
+from app.infrastructure.migrations import MigrationRequired, UnsupportedSchema, ensure_database_ready
 
 
 def main() -> int:
@@ -20,11 +20,11 @@ def main() -> int:
 
     engine = create_sqlite_engine(args.database)
     try:
-        Base.metadata.create_all(engine)
+        ensure_database_ready(engine)
         account = provision_organizer(
             create_session_factory(engine), args.email, password
         )
-    except (AccountAlreadyExists, ValueError) as exc:
+    except (AccountAlreadyExists, MigrationRequired, UnsupportedSchema, ValueError) as exc:
         parser.exit(1, f"Organizer creation failed: {exc}\n")
     finally:
         engine.dispose()
