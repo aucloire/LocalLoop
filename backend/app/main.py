@@ -10,8 +10,8 @@ from app.api.auth import AuthError, auth_error_handler, router as auth_router
 from app.api.events import router as events_router
 from app.api.organizer import router as organizer_router
 from app.api.participation import router as participation_router
-from app.domain.models import Base
 from app.infrastructure.database import create_session_factory, create_sqlite_engine
+from app.infrastructure.migrations import ensure_database_ready
 
 
 @asynccontextmanager
@@ -20,7 +20,7 @@ async def lifespan(api: FastAPI) -> AsyncIterator[None]:
     database_path = Path(getenv("LOCALLOOP_DATABASE_PATH", str(default_path)))
     engine = create_sqlite_engine(database_path)
     try:
-        Base.metadata.create_all(engine)
+        ensure_database_ready(engine)
         api.state.sessions = create_session_factory(engine)
         yield
     finally:

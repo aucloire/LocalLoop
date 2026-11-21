@@ -35,7 +35,7 @@ After installing the backend's development dependencies in a virtual environment
 
 For local API development, run `python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8765 --reload --reload-dir backend`.
 The SQLite database defaults to `backend/data/localloop.sqlite3`. Set `LOCALLOOP_DATABASE_PATH` to override its location.
-Startup creates missing tables but does not migrate existing tables. Databases created before the event-planning fields were added require a schema migration or an intentional reset of disposable local test data.
+Startup initializes a fresh SQLite database, but never silently migrates an existing older database. Use the explicit migration CLI below before restarting against legacy data.
 The catalog is empty until event data is added.
 
 Organizers can create drafts with `POST /api/events` and publish them using
@@ -129,6 +129,41 @@ Both routes use account-backed JWT authentication.
 Organizer check-in is available via `POST /api/events/{event_id}/checkins`
 with a `participant_id` in the body. Only the owning organizer can check in
 confirmed participants; duplicate check-ins are idempotent.
+
+## SQLite schema migrations
+
+The database tracks its schema version in `schema_migrations`. An empty new
+local database is initialized automatically; an existing pre-migration database
+**must be upgraded explicitly**. LocalLoop will refuse to start against an
+unversioned or incompatible database rather than silently altering it.
+
+Stop Uvicorn and any other process using the SQLite file, then **back up your
+existing database** before upgrading. For the default local database on Windows
+PowerShell, run these commands from the repository root:
+
+```powershell
+$database = ".\backend\data\localloop.sqlite3"
+if (Test-Path $database) {
+    Copy-Item $database "$database.backup-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+}
+Push-Location backend
+.\.venv\Scripts\python.exe -m app.cli.migrate --database data/localloop.sqlite3
+.\.venv\Scripts\python.exe -m app.cli.migrate --database data/localloop.sqlite3 --check
+Pop-Location
+```
+
+If `LOCALLOOP_DATABASE_PATH` points somewhere else, **back up and migrate that
+exact file** instead. Never use the unrelated STB PocketBase database.
+The command performs SQLite DDL inside an explicit transaction; on failure it
+rolls back and does not stamp the schema as migrated. Running it again against
+a current database is safe. The `--check` option is read-only and exits with a
+failure if the database is missing or requires an upgrade.
+
+The initial tracked migration reconciles old LocalLoop event columns, creates
+missing application tables, and restores required ORM indexes. It preserves
+existing event and participation records, but does not repair arbitrary
+manually modified, corrupt, or unrecognized schemas. Do not deploy this code
+against persistent STB data until you have an independently tested backup.
 
 ## API contract
 
