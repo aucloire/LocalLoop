@@ -7,6 +7,10 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.auth import ApiError, AuthError, get_current_principal
 from app.api.events import get_sessions
+from app.application.reconfirmations import (
+    ReconfirmationUnavailable,
+    respond_to_reconfirmation,
+)
 from app.application.registrations import (
     DuplicateRegistration,
     EventFull,
@@ -15,6 +19,12 @@ from app.application.registrations import (
     RegistrationNotFound,
     cancel_registration,
     register_participant,
+)
+from app.application.waitlist_offers import (
+    WaitlistOfferExpired,
+    WaitlistOfferNotFound,
+    WaitlistOfferUnavailable,
+    accept_waitlist_offer,
 )
 from app.domain.models import Registration, User
 from app.infrastructure.auth import Principal, UserRole
@@ -32,6 +42,21 @@ class RegistrationResult(BaseModel):
     id: int
     event_id: int
     status: Literal["confirmed", "waitlisted"]
+
+
+class ReconfirmationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    intent: Literal["attending", "not_attending", "unsure"]
+
+
+class ReconfirmationResult(BaseModel):
+    intent: Literal["attending", "not_attending", "unsure"]
+    changed: bool
+
+
+class OfferAcceptanceResult(BaseModel):
+    accepted: bool
 
 
 def require_participant_account(
@@ -116,3 +141,60 @@ def cancel_my_registration(
     except RegistrationNotFound:
         return error_response(404, "REGISTRATION_NOT_FOUND", "Registration not found")
     return Response(status_code=204)
+
+
+@router.patch(
+    "/api/events/{event_id}/reconfirmation/me",
+    response_model=ReconfirmationResult,
+    operation_id="reconfirm_my_attendance",
+    responses={
+        401: {"model": ApiError},
+        403: {"model": ApiError},
+        404: {"model": ApiError},
+        409: {"model": ApiError},
+    },
+)
+def reconfirm_my_attendance(
+    event_id: Annotated[int, Path(ge=1)],
+    body: ReconfirmationRequest,
+    participant: Annotated[Principal, Depends(require_participant_account)],
+    sessions: Annotated[sessionmaker[Session], Depends(get_sessions)],
+) -> ReconfirmationResult | JSONResponse:
+    try:
+        changed = respond_to_reconfirmation(
+            sessions, event_id, participant.user_id, body.intent
+        )
+    except EventNotFound:
+        return error_response(404, "EVENT_NOT_FOUND", "Event not found")
+    except ReconfirmationUnavailable:
+        return error_response(
+            409, "RECONFIRMATION_UNAVAILABLE", "A published event and confirmed registration are required"
+        )
+    return ReconfirmationResult(intent=body.intent, changed=changed)
+
+
+@router.post(
+    "/api/waitlist-offers/{offer_id}/accept",
+    response_model=OfferAcceptanceResult,
+    operation_id="accept_my_waitlist_offer",
+    responses={
+        401: {"model": ApiError},
+        403: {"model": ApiError},
+        404: {"model": ApiError},
+        409: {"model": ApiError},
+    },
+)
+def accept_my_waitlist_offer(
+    offer_id: Annotated[int, Path(ge=1)],
+    participant: Annotated[Principal, Depends(require_participant_account)],
+    sessions: Annotated[sessionmaker[Session], Depends(get_sessions)],
+) -> OfferAcceptanceResult | JSONResponse:
+    try:
+        accepted = accept_waitlist_offer(sessions, offer_id, participant.user_id)
+    except WaitlistOfferNotFound:
+        return error_response(404, "OFFER_NOT_FOUND", "Waitlist offer not found")
+    except WaitlistOfferExpired:
+        return error_response(409, "OFFER_EXPIRED", "Waitlist offer has expired")
+    except WaitlistOfferUnavailable:
+        return error_response(409, "OFFER_UNAVAILABLE", "Waitlist offer is not active")
+    return OfferAcceptanceResult(accepted=accepted)
