@@ -73,7 +73,7 @@ def test_fresh_database_initializes_and_records_version(database: Path) -> None:
         assert set(Base.metadata.tables).issubset(set(inspect(engine).get_table_names()))
         with engine.connect() as conn:
             rows = conn.exec_driver_sql("SELECT version FROM schema_migrations").fetchall()
-        assert rows == [(CURRENT_SCHEMA_VERSION,)]
+        assert rows == [(1,), (CURRENT_SCHEMA_VERSION,)]
         assert migrate_database(engine) is False
     finally:
         engine.dispose()
@@ -249,7 +249,7 @@ def test_cli_migrates_and_can_check_database(
 
     monkeypatch.setattr("sys.argv", ["migrate", "--database", str(database)])
     assert migrate_cli() == 0
-    assert "Upgraded: schema version 1" in capsys.readouterr().out
+    assert "Upgraded: schema version 2" in capsys.readouterr().out
     monkeypatch.setattr("sys.argv", ["migrate", "--database", str(database), "--check"])
     assert migrate_cli() == 0
     assert "ready" in capsys.readouterr().out
