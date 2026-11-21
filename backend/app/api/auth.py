@@ -11,6 +11,7 @@ from app.application.accounts import (
     AccountAlreadyExists,
     InvalidCredentials,
     authenticate_account,
+    normalize_email,
     register_account,
 )
 
@@ -23,6 +24,17 @@ from app.infrastructure.auth import (
     Principal,
     UserRole,
     verify_access_token,
+)
+from app.infrastructure.rate_limits import (
+    LOGIN_EMAIL_LIMIT,
+    LOGIN_EMAIL_WINDOW,
+    LOGIN_IP_LIMIT,
+    LOGIN_IP_WINDOW,
+    REGISTER_IP_LIMIT,
+    REGISTER_IP_WINDOW,
+    RateLimitExceeded,
+    RateLimitRule,
+    consume_rate_limits,
 )
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
@@ -43,6 +55,19 @@ async def auth_error_handler(_request: Request, exc: AuthError) -> JSONResponse:
         content={"code": exc.code, "message": exc.message},
         headers=headers,
     )
+
+
+async def rate_limit_error_handler(_request: Request, exc: RateLimitExceeded) -> JSONResponse:
+    return JSONResponse(
+        status_code=429,
+        content={"code": "RATE_LIMITED", "message": "Too many requests. Try again later."},
+        headers={"Retry-After": str(exc.retry_after)},
+    )
+
+
+def client_address(request: Request) -> str:
+    # Never use raw X-Forwarded-For; it can be spoofed without trusted proxies.
+    return request.client.host if request.client is not None else "unknown"
 
 
 def get_current_principal(
@@ -137,12 +162,19 @@ class AccessTokenResponse(BaseModel):
     status_code=201,
     response_model=AccountResponse,
     operation_id="register_account",
-    responses={409: {"model": ApiError}},
+    responses={409: {"model": ApiError}, 429: {"model": ApiError}},
 )
 def register_new_account(
     body: RegistrationRequest,
+    request: Request,
     sessions: Annotated[sessionmaker[Session], Depends(get_sessions)],
 ) -> AccountResponse:
+    consume_rate_limits(
+        sessions,
+        [RateLimitRule(
+            "register-ip", client_address(request), REGISTER_IP_LIMIT, REGISTER_IP_WINDOW
+        )],
+    )
     try:
         account = register_account(sessions, body.email, body.password.get_secret_value())
     except AccountAlreadyExists as exc:
@@ -157,12 +189,26 @@ def register_new_account(
     responses={
         401: {"model": ApiError, "description": "Invalid email or password"},
         503: {"model": ApiError, "description": "Authentication is not configured"},
+        429: {"model": ApiError, "description": "Too many login attempts"},
     },
 )
 def login_to_account(
     body: LoginRequest,
+    request: Request,
     sessions: Annotated[sessionmaker[Session], Depends(get_sessions)],
 ) -> AccessTokenResponse:
+    consume_rate_limits(
+        sessions,
+        [
+            RateLimitRule(
+                "login-ip", client_address(request), LOGIN_IP_LIMIT, LOGIN_IP_WINDOW
+            ),
+            RateLimitRule(
+                "login-email", normalize_email(body.email),
+                LOGIN_EMAIL_LIMIT, LOGIN_EMAIL_WINDOW,
+            ),
+        ],
+    )
     try:
         principal = authenticate_account(sessions, body.email, body.password.get_secret_value())
     except InvalidCredentials as exc:

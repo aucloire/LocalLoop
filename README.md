@@ -68,10 +68,34 @@ register organizer accounts; organizers are provisioned through the trusted loca
 `Authorization: Bearer <token>` to `GET /api/auth/me`. Login requires the
 server-only `LOCALLOOP_JWT_SECRET` described above; never embed it in Expo.
 
-Rate limiting, email verification, password reset, and token revocation are not
-yet implemented. Protect public login and registration with appropriate rate
-limits before deploying to the internet. The base JWT verification layer is stateless; participant registration and
+Email verification, password reset, and token revocation are not yet
+implemented. The SQLite-backed request limiter below provides basic abuse
+protection; add complementary reverse-proxy/edge limits before public exposure.
+The base JWT verification layer is stateless; participant registration and
 cancellation now require matching live account records. Organizer write routes also require a matching current account role.
+
+## Authentication rate limiting
+
+Public endpoints use durable fixed-window counters stored in SQLite:
+
+- `POST /api/auth/register`: 10 valid requests per client address per 30 minutes.
+- `POST /api/auth/login`: 30 valid requests per client address per 10 minutes,
+  and 10 per normalized email address per 15 minutes. Both limits must allow
+  the request. Successful logins also count; failed logins count.
+
+Requests exceeding a limit return HTTP 429, a flat `RATE_LIMITED` response,
+and `Retry-After` (seconds). IP and email identifiers are SHA-256 hashed with
+separate namespaces before storage; raw addresses and emails are not saved in
+the counters. Expired buckets are cleaned on later authentication attempts.
+Requests failing body validation (HTTP 422) are not counted. This limiter
+provides basic protection, not distributed-attack prevention: add limits at the
+edge/reverse proxy and secure the proxy trust configuration before deployment.
+
+Client identity comes from the ASGI connection address, not an untrusted
+`X-Forwarded-For` request header. Behind a reverse proxy, configure the server
+to trust forwarded headers **only from known proxy IPs**; otherwise clients may
+share a bucket or spoof their addresses. A shared public IP (such as a campus
+network) also shares its per-address counter.
 
 ## Trusted organizer provisioning
 
@@ -160,7 +184,9 @@ a current database is safe. The `--check` option is read-only and exits with a
 failure if the database is missing or requires an upgrade.
 
 The initial tracked migration reconciles old LocalLoop event columns, creates
-missing application tables, and restores required ORM indexes. It preserves
+missing application tables, and restores required ORM indexes. Schema version
+2 adds the persistent `auth_rate_limits` table. After applying this feature,
+stop Uvicorn and explicitly migrate an existing version-1 database to version 2. It preserves
 existing event and participation records, but does not repair arbitrary
 manually modified, corrupt, or unrecognized schemas. Do not deploy this code
 against persistent STB data until you have an independently tested backup.

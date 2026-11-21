@@ -168,3 +168,20 @@ class AttendanceRecord(Base):
     participant_id: Mapped[str] = mapped_column(String(64), nullable=False)
     checked_in_by: Mapped[str] = mapped_column(String(64), nullable=False)
     checked_in_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class AuthRateLimit(Base):
+    """Persistent fixed-window counters; the source address/email is never stored."""
+
+    __tablename__ = "auth_rate_limits"
+    __table_args__ = (
+        CheckConstraint("hits > 0", name="ck_auth_rate_limits_positive_hits"),
+    )
+
+    scope: Mapped[str] = mapped_column(String(32), primary_key=True)
+    identity_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    hits: Mapped[int] = mapped_column(Integer, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+Index("ix_auth_rate_limits_expires_at", AuthRateLimit.expires_at)

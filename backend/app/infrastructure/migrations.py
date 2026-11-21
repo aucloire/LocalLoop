@@ -6,9 +6,10 @@ Future schema changes should add a new numbered migration, not edit this one.
 
 from sqlalchemy import Connection, Engine, inspect
 
-from app.domain.models import Base
+from app.domain.models import AuthRateLimit, Base
 
-CURRENT_SCHEMA_VERSION = 1
+CURRENT_SCHEMA_VERSION = 2
+RATE_LIMIT_TABLE = AuthRateLimit.__tablename__
 VERSION_TABLE = "schema_migrations"
 
 # Only these Event columns were introduced after its original SQLite table.
@@ -58,10 +59,12 @@ def _applied_versions(connection: Connection, tables: set[str]) -> list[int]:
     )
 
 
-def _verify_schema(connection: Connection) -> None:
+def _verify_schema(connection: Connection, *, version: int = CURRENT_SCHEMA_VERSION) -> None:
     inspector = inspect(connection)
     tables = set(inspector.get_table_names())
     for name, table in Base.metadata.tables.items():
+        if version == 1 and name == RATE_LIMIT_TABLE:
+            continue
         if name not in tables:
             raise UnsupportedSchema(f"Missing LocalLoop table: {name}")
         present = _columns(connection, name)
@@ -82,10 +85,16 @@ def _verify_schema(connection: Connection) -> None:
         }
         if not REQUIRED_UNIQUE_KEYS.get(name, set()).issubset(existing_unique_keys):
             raise UnsupportedSchema(f"Missing required unique constraint on {name}")
+        if name == RATE_LIMIT_TABLE and inspector.get_pk_constraint(name).get(
+            "constrained_columns"
+        ) != ["scope", "identity_hash"]:
+            raise UnsupportedSchema("Missing rate-limit composite primary key")
 
 
 def _upgrade_unversioned(connection: Connection, tables: set[str]) -> None:
-    known_tables = set(Base.metadata.tables)
+    known_tables = set(Base.metadata.tables) - {RATE_LIMIT_TABLE}
+    if RATE_LIMIT_TABLE in tables:
+        raise UnsupportedSchema("Unexpected unversioned rate-limit table")
     if tables and not (tables & known_tables):
         raise UnsupportedSchema("Database contains tables but no LocalLoop schema")
     if ("events" in tables) != ("registrations" in tables):
@@ -107,16 +116,19 @@ def _upgrade_unversioned(connection: Connection, tables: set[str]) -> None:
                 connection.exec_driver_sql(f"ALTER TABLE events ADD COLUMN {name} {definition}")
 
     # Create tables introduced since the legacy database was initialized.
-    Base.metadata.create_all(connection, checkfirst=True)
+    version_one_tables = [
+        table for table in Base.metadata.tables.values() if table.name != RATE_LIMIT_TABLE
+    ]
+    Base.metadata.create_all(connection, tables=version_one_tables, checkfirst=True)
     # create_all skips indexes when the legacy table already existed.
-    for table in Base.metadata.tables.values():
+    for table in version_one_tables:
         for index in table.indexes:
             index.create(connection, checkfirst=True)
 
     violations = connection.exec_driver_sql("PRAGMA foreign_key_check").fetchall()
     if violations:
         raise UnsupportedSchema("Existing records violate foreign-key constraints")
-    _verify_schema(connection)
+    _verify_schema(connection, version=1)
 
 
 def migrate_database(engine: Engine) -> bool:
@@ -127,23 +139,33 @@ def migrate_database(engine: Engine) -> bool:
             connection.exec_driver_sql("BEGIN IMMEDIATE")
             tables = _tables(connection)
             versions = _applied_versions(connection, tables)
-            if versions == [CURRENT_SCHEMA_VERSION]:
+            if versions == [1, CURRENT_SCHEMA_VERSION]:
                 _verify_schema(connection)
                 connection.commit()
                 return False
-            if versions:
+            if versions not in ([], [1]):
                 raise UnsupportedSchema(
-                    f"Unsupported schema history {versions}; expected [1]"
+                    f"Unsupported schema history {versions}; expected [] or [1, 2]"
                 )
 
-            # The version table might predate this migration, but must not
-            # contain unknown columns or rows; avoid silently stamping it.
-            _upgrade_unversioned(connection, tables - {VERSION_TABLE})
-            connection.exec_driver_sql(
-                "CREATE TABLE IF NOT EXISTS schema_migrations ("
-                "version INTEGER PRIMARY KEY, "
-                "applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"
-            )
+            if not versions:
+                # Adopt a pre-versioned LocalLoop database with the original
+                # version-one schema before adding the next revision.
+                _upgrade_unversioned(connection, tables - {VERSION_TABLE})
+                connection.exec_driver_sql(
+                    "CREATE TABLE IF NOT EXISTS schema_migrations ("
+                    "version INTEGER PRIMARY KEY, "
+                    "applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"
+                )
+                connection.exec_driver_sql(
+                    "INSERT INTO schema_migrations (version) VALUES (1)"
+                )
+            else:
+                _verify_schema(connection, version=1)
+
+            # Schema version two: durable counters for authentication abuse limits.
+            AuthRateLimit.__table__.create(connection, checkfirst=True)
+            _verify_schema(connection)
             connection.exec_driver_sql(
                 "INSERT INTO schema_migrations (version) VALUES (?)",
                 (CURRENT_SCHEMA_VERSION,),
@@ -160,7 +182,7 @@ def check_database_ready(engine: Engine) -> None:
     with engine.connect() as connection:
         tables = _tables(connection)
         versions = _applied_versions(connection, tables)
-        if versions != [CURRENT_SCHEMA_VERSION]:
+        if versions != [1, CURRENT_SCHEMA_VERSION]:
             raise MigrationRequired(
                 "Database needs an explicit migration. Stop the API, "
                 "back up the SQLite file, then run "

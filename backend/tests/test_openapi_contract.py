@@ -63,6 +63,15 @@ def test_operation_ids_are_unique() -> None:
     assert len(operation_ids) == len(set(operation_ids))
 
 
+def test_public_auth_rate_limits_are_documented() -> None:
+    paths = load_contract()["paths"]
+    for path in ("/api/auth/register", "/api/auth/login"):
+        assert paths[path]["post"]["responses"]["429"] == {
+            "$ref": "#/components/responses/RateLimited"
+        }
+    assert "Retry-After" in load_contract()["components"]["responses"]["RateLimited"]["headers"]
+
+
 def test_auth_boundaries_are_documented() -> None:
     paths = load_contract()["paths"]
     assert "security" not in paths["/api/health"]["get"]
