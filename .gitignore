@@ -235,3 +235,6 @@ node_modules/
 *.sqlite3-*
 data/
 .DS_Store
+
+# Keep mobile source files tracked
+!frontend/src/lib/

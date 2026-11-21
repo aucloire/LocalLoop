@@ -1,0 +1,35 @@
+{
+  "name": "localloop-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "expo:check": "expo install --check"
+  },
+  "dependencies": {
+    "@expo-google-fonts/inter": "^0.4.1",
+    "@expo/vector-icons": "^15.0.0",
+    "expo": "^58.0.0",
+    "expo-constants": "^58.0.0",
+    "expo-font": "^58.0.0",
+    "expo-linking": "^58.0.0",
+    "expo-router": "^58.0.0",
+    "expo-secure-store": "^58.0.0",
+    "expo-status-bar": "^58.0.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.30.1"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3"
+  }
+}
