@@ -1,0 +1,85 @@
+from pathlib import Path
+
+import yaml
+
+
+CONTRACT_PATH = Path(__file__).resolve().parents[2] / "docs/api/openapi.yaml"
+
+
+def load_contract() -> dict:
+    return yaml.safe_load(CONTRACT_PATH.read_text(encoding="utf-8"))
+
+
+def test_contract_defines_health_and_participation_operations() -> None:
+    contract = load_contract()
+    assert contract["openapi"] == "3.1.0"
+
+    expected = {
+        "/api/health": "get",
+        "/api/events": "get",
+        "/api/events/{event_id}": "get",
+        "/api/events/{event_id}/registrations": "post",
+        "/api/events/{event_id}/registrations/me": "delete",
+        "/api/events/{event_id}/reconfirmation/me": "patch",
+        "/api/waitlist-offers/{offer_id}/accept": "post",
+        "/api/events/{event_id}/checkins": "post",
+        "/api/public/events": "get",
+    }
+    for path, method in expected.items():
+        assert method in contract["paths"][path]
+        operation = contract["paths"][path][method]
+        status = "implemented" if path == "/api/health" else "planned"
+        assert operation["x-implementation-status"] == status
+
+
+def test_operation_ids_are_unique() -> None:
+    contract = load_contract()
+    operations = (
+        definition[method]
+        for definition in contract["paths"].values()
+        for method in ("get", "post", "put", "patch", "delete")
+        if method in definition
+    )
+    operation_ids = [operation["operationId"] for operation in operations]
+    assert len(operation_ids) == len(set(operation_ids))
+
+
+def test_auth_boundaries_are_documented() -> None:
+    paths = load_contract()["paths"]
+    assert "security" not in paths["/api/health"]["get"]
+    assert "security" not in paths["/api/events"]["get"]
+    assert paths["/api/public/events"]["get"]["security"] == [
+        {"partnerApiKey": []}
+    ]
+    assert paths["/api/events/{event_id}/checkins"]["post"]["security"] == [
+        {"bearerAuth": []}
+    ]
+
+
+def test_reconfirmation_intentions_match_the_domain() -> None:
+    schema = load_contract()["components"]["schemas"]["ReconfirmationRequest"]
+    assert schema["properties"]["intent"]["enum"] == [
+        "attending",
+        "not_attending",
+        "unsure",
+    ]
+
+
+def test_all_component_references_resolve() -> None:
+    contract = load_contract()
+
+    def walk(value: object) -> None:
+        if isinstance(value, dict):
+            if "$ref" in value:
+                reference = value["$ref"]
+                assert reference.startswith("#/components/")
+                target = contract
+                for key in reference.removeprefix("#/").split("/"):
+                    target = target[key]
+            for child in value.values():
+                walk(child)
+        elif isinstance(value, list):
+            for child in value:
+                walk(child)
+
+    walk(contract)
