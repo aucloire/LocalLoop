@@ -73,7 +73,7 @@ def test_fresh_database_initializes_and_records_version(database: Path) -> None:
         assert set(Base.metadata.tables).issubset(set(inspect(engine).get_table_names()))
         with engine.connect() as conn:
             rows = conn.exec_driver_sql("SELECT version FROM schema_migrations").fetchall()
-        assert rows == [(1,), (2,), (3,), (4,), (CURRENT_SCHEMA_VERSION,)]
+        assert rows == [(v,) for v in range(1, CURRENT_SCHEMA_VERSION + 1)]
         assert migrate_database(engine) is False
     finally:
         engine.dispose()
@@ -249,7 +249,7 @@ def test_cli_migrates_and_can_check_database(
 
     monkeypatch.setattr("sys.argv", ["migrate", "--database", str(database)])
     assert migrate_cli() == 0
-    assert "Upgraded: schema version 5" in capsys.readouterr().out
+    assert "Upgraded: schema version 6" in capsys.readouterr().out
     monkeypatch.setattr("sys.argv", ["migrate", "--database", str(database), "--check"])
     assert migrate_cli() == 0
     assert "ready" in capsys.readouterr().out
@@ -296,7 +296,7 @@ def test_existing_v2_event_data_upgrades_to_v3_without_loss(database: Path) -> N
             assert tuple(event) == ("Preserve existing workshop", 12, "Original Hall", None)
             assert conn.exec_driver_sql(
                 "SELECT version FROM schema_migrations ORDER BY version"
-            ).fetchall() == [(1,), (2,), (3,), (4,), (5,)]
+            ).fetchall() == [(v,) for v in range(1, CURRENT_SCHEMA_VERSION + 1)]
         assert migrate_database(engine) is False
     finally:
         engine.dispose()
@@ -325,7 +325,7 @@ def test_existing_v3_user_records_upgrade_to_v4_without_reset(database: Path) ->
             assert tuple(row) == ("legacy-1", "legacy@example.com", "participant", None)
             assert conn.exec_driver_sql(
                 "SELECT version FROM schema_migrations ORDER BY version"
-            ).fetchall() == [(1,), (2,), (3,), (4,), (5,)]
+            ).fetchall() == [(v,) for v in range(1, CURRENT_SCHEMA_VERSION + 1)]
         assert migrate_database(engine) is False
     finally:
         engine.dispose()

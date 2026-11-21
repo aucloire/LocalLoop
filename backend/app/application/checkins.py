@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.application.registrations import EventNotFound
+from app.application.notifications import enqueue
 from app.application.waitlist_offers import utc_now
 from app.domain.models import (
     AttendanceRecord,
@@ -74,5 +75,11 @@ def check_in_participant(
                 checked_in_by=organizer_id,
                 checked_in_at=utc_now(now),
             )
+        )
+        enqueue(
+            session, recipient_id=participant_id, event_id=event_id,
+            kind="checked_in", title="Check-in recorded",
+            message=f"Your attendance at {event.title} was recorded.",
+            dedupe_key=f"check-in:{registration.id}",
         )
         return True

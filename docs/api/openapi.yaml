@@ -22,6 +22,7 @@ tags:
   - name: Participation
   - name: Partner Catalog
   - name: Audience Insights
+  - name: Notifications
 paths:
   /api/health:
     get:
@@ -742,6 +743,82 @@ paths:
         '403': {'$ref': '#/components/responses/Forbidden'}
         '404': {'$ref': '#/components/responses/NotFound'}
 
+  /api/notifications/me:
+    get:
+      tags: [Notifications]
+      operationId: list_my_notifications
+      x-implementation-status: implemented
+      summary: List my private in-app notifications
+      description: Requires an existing account and bearer JWT; newest messages first. No SMS/push delivery.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: unread_only
+          in: query
+          schema: {type: boolean, default: false}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 50}
+      responses:
+        '200':
+          description: Current account's notifications; never shared with partner API keys
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/notifications/me/{notification_id}/read:
+    patch:
+      tags: [Notifications]
+      operationId: mark_my_notification_read
+      x-implementation-status: implemented
+      summary: Mark one of my notifications read
+      description: Idempotent; another account's message is treated as not found.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: notification_id
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: Updated notification
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/events/{event_id}/reconfirmation-reminders:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    post:
+      tags: [Notifications]
+      operationId: send_reconfirmation_reminders
+      x-implementation-status: implemented
+      summary: Create in-app reconfirmation reminders for unanswered confirmed participants
+      description: Only the event owner; one reminder per eligible registration, without auto-cancellation.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Eligible registrations and newly created reminders
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReminderResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 components:
   securitySchemes:
     bearerAuth:
@@ -768,6 +845,34 @@ components:
         type: integer
         minimum: 1
   schemas:
+    NotificationItem:
+      type: object
+      required: [id, event_id, offer_id, kind, title, message, created_at, read_at]
+      properties:
+        id: {type: integer, minimum: 1}
+        event_id: {type: integer, minimum: 1}
+        offer_id: {type: [integer, 'null']}
+        kind:
+          type: string
+          enum: [registration_confirmed, registration_waitlisted, seat_offer, offer_accepted, event_cancelled, checked_in, reconfirmation_reminder]
+        title: {type: string}
+        message: {type: string}
+        created_at: {type: string, format: date-time, description: UTC}
+        read_at: {type: [string, 'null'], format: date-time, description: UTC when non-null}
+    NotificationList:
+      type: object
+      required: [items, unread_count]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/NotificationItem'}
+        unread_count: {type: integer, minimum: 0}
+    ReminderResult:
+      type: object
+      required: [eligible, created]
+      properties:
+        eligible: {type: integer, minimum: 0}
+        created: {type: integer, minimum: 0}
     HealthResponse:
       type: object
       required: [status]

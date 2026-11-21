@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.application.notifications import enqueue
 from app.domain.models import (
     Event,
     EventStatus,
@@ -119,6 +120,13 @@ def allocate_waitlist_offers(
     ]
     session.add_all(offers)
     session.flush()
+    for registration, offer in zip(candidates, offers, strict=True):
+        enqueue(
+            session, recipient_id=registration.participant_id, event_id=event_id,
+            offer_id=offer.id, kind="seat_offer", title="A seat is available",
+            message=f"A seat is available for {event.title}. Accept your offer before it expires.",
+            dedupe_key=f"offer:{offer.id}",
+        )
     return [offer.id for offer in offers]
 
 
@@ -184,6 +192,12 @@ def accept_waitlist_offer(
                 raise WaitlistOfferUnavailable("Event capacity has been exhausted")
             registration.status = RegistrationStatus.CONFIRMED.value
             offer.status = WaitlistOfferStatus.ACCEPTED.value
+            enqueue(
+                session, recipient_id=participant_id, event_id=event.id,
+                offer_id=offer.id, kind="offer_accepted", title="Seat confirmed",
+                message=f"Your seat at {event.title} is confirmed.",
+                dedupe_key=f"offer-accepted:{offer.id}",
+            )
     if has_expired:
         raise WaitlistOfferExpired("Offer has expired")
     return True

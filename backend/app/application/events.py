@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.application.notifications import enqueue
 from app.domain.models import (
     Event, EventFormat, EventStatus, Registration, RegistrationStatus,
     WaitlistOffer, WaitlistOfferStatus,
@@ -186,6 +187,12 @@ def cancel_event(
         ).all()
         for item in active:
             item.status = RegistrationStatus.CANCELLED.value
+            enqueue(
+                session, recipient_id=item.participant_id, event_id=event_id,
+                kind="event_cancelled", title="Event cancelled",
+                message=f"{event.title} has been cancelled. Your registration is no longer active.",
+                dedupe_key=f"event-cancelled:{event_id}:{item.id}",
+            )
         offers = session.scalars(
             select(WaitlistOffer).join(Registration, WaitlistOffer.registration_id == Registration.id).where(
                 Registration.event_id == event_id,
