@@ -1,0 +1,5 @@
+# For local Docker smoke tests only. Never use this override for public STB deployment.
+services:
+  gateway:
+    ports:
+      - "127.0.0.1:8765:8080"

@@ -1,0 +1,93 @@
+# Isolated STB deployment: core + Nginx + optional Cloudflare Tunnel.
+# No host ports are published by default. See compose.local.yaml for loopback-only smoke tests.
+name: localloop
+
+services:
+  core:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    image: localloop-core:local
+    restart: unless-stopped
+    environment:
+      LOCALLOOP_DATABASE_PATH: /var/lib/localloop/localloop.sqlite3
+      LOCALLOOP_JWT_SECRET: ${LOCALLOOP_JWT_SECRET:?Configure LOCALLOOP_JWT_SECRET in private .env}
+      LOCALLOOP_PARTNER_AERIVA_API_KEY: ${LOCALLOOP_PARTNER_AERIVA_API_KEY:-}
+      LOCALLOOP_PARTNER_COURTSLOT_API_KEY: ${LOCALLOOP_PARTNER_COURTSLOT_API_KEY:-}
+    volumes:
+      - sqlite-data:/var/lib/localloop
+    networks:
+      - core-net
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    user: "10001:10001"
+    pids_limit: 128
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    cpus: 0.50
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/health', timeout=3).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  gateway:
+    image: nginx:1.28-alpine
+    entrypoint: ["nginx", "-c", "/etc/nginx/nginx.conf", "-g", "daemon off;"]
+    user: "101:101"
+    restart: unless-stopped
+    depends_on:
+      core:
+        condition: service_healthy
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+      - /var/cache/nginx:size=16m,mode=1777
+      - /var/run:size=2m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    mem_limit: 64m
+    cpus: 0.25
+    networks:
+      - core-net
+      - edge-net
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  tunnel:
+    profiles: [public]
+    image: cloudflare/cloudflared:latest
+    command: ["tunnel", "--no-autoupdate", "run"]
+    restart: unless-stopped
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      gateway:
+        condition: service_healthy
+    networks:
+      - edge-net
+    read_only: true
+    user: "65532:65532"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    mem_limit: 128m
+    cpus: 0.25
+
+networks:
+  core-net:
+    internal: true
+  edge-net: {}
+
+volumes:
+  sqlite-data: {}

@@ -1,0 +1,20 @@
+# Restrict Docker build context; secrets must never reach image layers.
+.git
+.github
+.env
+.env.*
+!.env.example
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.venv
+**/.mypy_cache
+**/.ruff_cache
+**/*.sqlite3
+**/*.sqlite3-*
+**/*.sqlite3.*
+**/*.db
+backups/
+README.pdf
+integration/
+docs/
