@@ -33,9 +33,9 @@ EVENT_V7_ADDITIONS = {
 
 EVENT_V9_ADDITIONS = {
     "poster_file": "VARCHAR(80)",
-    "poster_focus_x": "FLOAT NOT NULL DEFAULT 0.5 CHECK (poster_focus_x BETWEEN 0 AND 1)",
-    "poster_focus_y": "FLOAT NOT NULL DEFAULT 0.5 CHECK (poster_focus_y BETWEEN 0 AND 1)",
-    "poster_zoom": "FLOAT NOT NULL DEFAULT 1.0 CHECK (poster_zoom BETWEEN 1 AND 2)",
+    "poster_focus_x": "FLOAT DEFAULT 0.5 CHECK (poster_focus_x BETWEEN 0 AND 1)",
+    "poster_focus_y": "FLOAT DEFAULT 0.5 CHECK (poster_focus_y BETWEEN 0 AND 1)",
+    "poster_zoom": "FLOAT DEFAULT 1.0 CHECK (poster_zoom BETWEEN 1 AND 2)",
 }
 
 EVENT_V3_ADDITIONS = {
@@ -287,6 +287,24 @@ def migrate_database(engine: Engine) -> bool:
                 for column, definition in EVENT_V9_ADDITIONS.items():
                     if column not in existing:
                         connection.exec_driver_sql(f"ALTER TABLE events ADD COLUMN {column} {definition}")
+                # SQLite may reject adding NOT NULL + CHECK columns to legacy rows.
+                # Backfill first, then enforce non-null on subsequent writes.
+                connection.exec_driver_sql("""
+                    UPDATE events SET
+                        poster_focus_x = COALESCE(poster_focus_x, 0.5),
+                        poster_focus_y = COALESCE(poster_focus_y, 0.5),
+                        poster_zoom = COALESCE(poster_zoom, 1.0)
+                """)
+                for operation in ("INSERT", "UPDATE"):
+                    connection.exec_driver_sql(f"""
+                        CREATE TRIGGER IF NOT EXISTS ck_events_poster_framing_{operation.lower()}
+                        BEFORE {operation} ON events
+                        WHEN NEW.poster_focus_x IS NULL OR NEW.poster_focus_y IS NULL
+                             OR NEW.poster_zoom IS NULL
+                        BEGIN
+                            SELECT RAISE(ABORT, 'Poster framing cannot be null');
+                        END
+                    """)
                 _verify_schema(connection, version=9)
                 connection.exec_driver_sql("INSERT INTO schema_migrations (version) VALUES (9)")
             connection.commit()

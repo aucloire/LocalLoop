@@ -60,6 +60,7 @@ def get_sessions(request: Request) -> sessionmaker[Session]:
 
 @router.get(
     "/api/events", response_model=EventListResponse, response_model_exclude_none=True,
+    response_model_exclude_defaults=True,
     operation_id="list_events",
 )
 def list_events(
@@ -96,6 +97,7 @@ def list_events(
 @router.get(
     "/api/events/{event_id}",
     response_model=EventSummary, response_model_exclude_none=True,
+    response_model_exclude_defaults=True,
     responses={404: {"model": ApiError}}, operation_id="get_event",
 )
 def get_event(
