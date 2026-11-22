@@ -195,9 +195,6 @@ export function EventWizardScreen({ eventId }: { eventId?: number }) {
       {step < 4 ? <ActionButton label={['Continue to Schedule', 'Continue to Registration →', 'Continue to Review →'][step - 1]} onPress={advance} disabled={busy || incomplete}/> :
         <ActionButton label={eventId ? 'Publish this draft' : 'Publish event'} onPress={() => void submit(true)} busy={busy} disabled={incomplete}/>}
       <ActionButton label={eventId ? 'Save changes to draft' : 'Save as draft'} kind="secondary" onPress={() => void submit(false)} busy={busy} disabled={incomplete}/>
-      {step > 1 ? <Pressable accessibilityRole="button" disabled={busy} onPress={() => { setError(null); setStep(current => current - 1); }} style={styles.previous}>
-        <Text style={styles.previousText}>← Previous step</Text>
-      </Pressable> : null}
     </>}
   </OrganizerShell>;
 }
@@ -217,7 +214,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   choiceText: { flex: 1, gap: 8 }, choiceTitle: { fontFamily: theme.fontBold, color: theme.blue, fontSize: 14 },
   choiceCaption: { fontFamily: theme.fontRegular, color: theme.ink, fontSize: 12, lineHeight: 17 },
-  previous: { alignItems: 'center', paddingVertical: 12 }, previousText: { fontFamily: theme.fontBold, color: theme.blue, fontSize: 13 },
   clear: { fontFamily: theme.fontBold, color: theme.blue, textDecorationLine: 'underline', fontSize: 12 },
   questions: { padding: 12, borderRadius: 12, backgroundColor: theme.paleBlue, gap: 7 },
 });
