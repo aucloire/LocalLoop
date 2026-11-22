@@ -23,6 +23,10 @@ class EventSummary(BaseModel):
     status: Literal["published"]
     category: str | None = None
     description: str | None = None
+    poster_file: str | None = None
+    poster_focus_x: float = 0.5
+    poster_focus_y: float = 0.5
+    poster_zoom: float = 1.0
     event_format: Literal["in_person", "online"] | None = None
     starts_at: datetime | None = None
     ends_at: datetime | None = None
@@ -56,6 +60,7 @@ def get_sessions(request: Request) -> sessionmaker[Session]:
 
 @router.get(
     "/api/events", response_model=EventListResponse, response_model_exclude_none=True,
+    response_model_exclude_defaults=True,
     operation_id="list_events",
 )
 def list_events(
@@ -92,6 +97,7 @@ def list_events(
 @router.get(
     "/api/events/{event_id}",
     response_model=EventSummary, response_model_exclude_none=True,
+    response_model_exclude_defaults=True,
     responses={404: {"model": ApiError}}, operation_id="get_event",
 )
 def get_event(

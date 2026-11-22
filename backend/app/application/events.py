@@ -154,6 +154,59 @@ def update_event_draft(
             setattr(event, name, value)
 
 
+def update_published_event(
+    sessions: sessionmaker[Session], event_id: int, organizer_id: str, **changes: object,
+) -> tuple[bool, int]:
+    """Correct an upcoming published event; notify registrants of logistics changes."""
+    from uuid import uuid4
+
+    allowed = {"title", "category", "description", "starts_at", "ends_at", "location"}
+    if not changes.keys() <= allowed:
+        raise ValueError("Only public event details and logistics may be edited")
+    fields = _validate_fields(changes)
+    with sessions.begin() as session:
+        session.connection().exec_driver_sql("BEGIN IMMEDIATE")
+        event = session.get(Event, event_id)
+        if event is None:
+            raise EventNotFound("Event does not exist")
+        if event.organizer_id != organizer_id.strip() or not organizer_id.strip():
+            raise EventForbidden("Only the owning organizer can edit this event")
+        if event.status != EventStatus.PUBLISHED.value:
+            raise EventNotEditable("Only upcoming published events can be edited")
+        now = datetime.now(UTC).replace(tzinfo=None)
+        if event.starts_at is None or event.starts_at <= now:
+            raise EventNotEditable("Events cannot be edited after they start")
+        changed = {key: value for key, value in fields.items() if getattr(event, key) != value}
+        if not changed:
+            return False, 0
+        starts = changed.get("starts_at", event.starts_at)
+        ends = changed.get("ends_at", event.ends_at)
+        location = changed.get("location", event.location)
+        if starts is None or ends is None or starts <= now or ends <= starts:
+            raise ValueError("The updated event must start in the future and end afterward")
+        if event.registration_closes_at is not None and event.registration_closes_at > starts:
+            raise ValueError("The registration deadline cannot be after the updated start")
+        if event.event_format == EventFormat.IN_PERSON.value and not (location and str(location).strip()):
+            raise ValueError("In-person events require a location")
+        for key, value in changed.items():
+            setattr(event, key, value)
+        if not ({"starts_at", "ends_at", "location"} & changed.keys()):
+            return True, 0
+        active = session.scalars(select(Registration).where(
+            Registration.event_id == event_id,
+            Registration.status.in_((RegistrationStatus.CONFIRMED.value, RegistrationStatus.WAITLISTED.value)),
+        )).all()
+        revision = uuid4().hex
+        for registration in active:
+            enqueue(
+                session, recipient_id=registration.participant_id, event_id=event_id,
+                kind="event_updated", title="Event schedule or location updated",
+                message="The organizer updated the time or location. Review the event details before attending.",
+                dedupe_key=f"event-updated:{event_id}:{revision}:{registration.id}",
+            )
+        return True, len(active)
+
+
 def publish_event(
     sessions: sessionmaker[Session], event_id: int, organizer_id: str
 ) -> bool:

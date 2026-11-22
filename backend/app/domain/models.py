@@ -58,12 +58,19 @@ class Event(Base):
         CheckConstraint("longitude IS NULL OR longitude BETWEEN -180 AND 180", name="ck_events_longitude"),
         CheckConstraint("(latitude IS NULL) = (longitude IS NULL)", name="ck_events_coordinate_pair"),
         CheckConstraint("venue_type IS NULL OR venue_type IN ('indoor', 'outdoor', 'mixed', 'unknown')", name="ck_events_venue_type"),
+        CheckConstraint("poster_focus_x BETWEEN 0 AND 1", name="ck_events_poster_focus_x"),
+        CheckConstraint("poster_focus_y BETWEEN 0 AND 1", name="ck_events_poster_focus_y"),
+        CheckConstraint("poster_zoom BETWEEN 1 AND 2", name="ck_events_poster_zoom"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     title: Mapped[str] = mapped_column(String(200))
     category: Mapped[str | None] = mapped_column(String(64), nullable=True)
     description: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    poster_file: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    poster_focus_x: Mapped[float] = mapped_column(Float, default=0.5, server_default="0.5", nullable=False)
+    poster_focus_y: Mapped[float] = mapped_column(Float, default=0.5, server_default="0.5", nullable=False)
+    poster_zoom: Mapped[float] = mapped_column(Float, default=1.0, server_default="1.0", nullable=False)
     registration_opens_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     registration_closes_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     cancellation_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
@@ -208,7 +215,7 @@ class Notification(Base):
         CheckConstraint(
             "kind IN ('registration_confirmed', 'registration_waitlisted', "
             "'seat_offer', 'offer_accepted', 'event_cancelled', "
-            "'checked_in', 'reconfirmation_reminder')",
+            "'checked_in', 'reconfirmation_reminder', 'event_updated')",
             name="ck_notifications_kind",
         ),
         UniqueConstraint("dedupe_key", name="uq_notifications_dedupe_key"),

@@ -89,6 +89,10 @@ class OrganizerEvent(BaseModel):
     waitlist_enabled: bool
     category: str | None
     description: str | None
+    poster_file: str | None
+    poster_focus_x: float
+    poster_focus_y: float
+    poster_zoom: float
     registration_opens_at: datetime | None
     registration_closes_at: datetime | None
     cancellation_reason: str | None

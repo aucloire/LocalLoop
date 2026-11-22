@@ -41,6 +41,7 @@ function GuardedStack() {
         <Stack.Screen name="organizer-event/new" />
         <Stack.Screen name="organizer-event/[id]" />
         <Stack.Screen name="organizer-event/edit/[id]" />
+        <Stack.Screen name="organizer-event/edit-published/[id]" />
       </Stack.Protected>
     </Stack>
   </SavedEventsProvider>;

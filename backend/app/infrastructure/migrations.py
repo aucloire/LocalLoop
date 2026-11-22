@@ -8,7 +8,7 @@ from sqlalchemy import Connection, Engine, inspect
 
 from app.domain.models import AuthRateLimit, Base, InterestQuestion, InterestResponse, Notification
 
-CURRENT_SCHEMA_VERSION = 7
+CURRENT_SCHEMA_VERSION = 9
 AUDIENCE_TABLES = {"interest_questions", "interest_responses"}
 NOTIFICATION_TABLE = Notification.__tablename__
 RATE_LIMIT_TABLE = AuthRateLimit.__tablename__
@@ -29,6 +29,13 @@ EVENT_V7_ADDITIONS = {
     "latitude": "FLOAT CHECK (latitude IS NULL OR latitude BETWEEN -90 AND 90)",
     "longitude": "FLOAT CHECK (longitude IS NULL OR longitude BETWEEN -180 AND 180)",
     "venue_type": "VARCHAR(16) CHECK (venue_type IS NULL OR venue_type IN ('indoor', 'outdoor', 'mixed', 'unknown'))",
+}
+
+EVENT_V9_ADDITIONS = {
+    "poster_file": "VARCHAR(80)",
+    "poster_focus_x": "FLOAT DEFAULT 0.5 CHECK (poster_focus_x BETWEEN 0 AND 1)",
+    "poster_focus_y": "FLOAT DEFAULT 0.5 CHECK (poster_focus_y BETWEEN 0 AND 1)",
+    "poster_zoom": "FLOAT DEFAULT 1.0 CHECK (poster_zoom BETWEEN 1 AND 2)",
 }
 
 EVENT_V3_ADDITIONS = {
@@ -93,6 +100,8 @@ def _verify_schema(connection: Connection, *, version: int = CURRENT_SCHEMA_VERS
                 absent -= EVENT_V3_ADDITIONS.keys()
             if version < 7:
                 absent -= EVENT_V7_ADDITIONS.keys()
+            if version < 9:
+                absent -= EVENT_V9_ADDITIONS.keys()
         if name == "users" and version < 4:
             absent.discard("full_name")
         if absent:
@@ -128,7 +137,7 @@ def _upgrade_unversioned(connection: Connection, tables: set[str]) -> None:
 
     for name in tables & known_tables:
         expected = {column.name for column in Base.metadata.tables[name].columns}
-        allowed_missing = (set(LEGACY_EVENT_ADDITIONS) | set(EVENT_V3_ADDITIONS) | set(EVENT_V7_ADDITIONS)) if name == "events" else ({"full_name"} if name == "users" else set())
+        allowed_missing = (set(LEGACY_EVENT_ADDITIONS) | set(EVENT_V3_ADDITIONS) | set(EVENT_V7_ADDITIONS) | set(EVENT_V9_ADDITIONS)) if name == "events" else ({"full_name"} if name == "users" else set())
         missing = expected - _columns(connection, name) - allowed_missing
         if missing:
             raise UnsupportedSchema(
@@ -228,13 +237,76 @@ def migrate_database(engine: Engine) -> bool:
                 _verify_schema(connection, version=6)
                 connection.exec_driver_sql("INSERT INTO schema_migrations (version) VALUES (6)")
 
-            # Schema v7: optional coordinates and venue classification.
-            existing = _columns(connection, "events")
-            for column, definition in EVENT_V7_ADDITIONS.items():
-                if column not in existing:
-                    connection.exec_driver_sql(f"ALTER TABLE events ADD COLUMN {column} {definition}")
-            _verify_schema(connection, version=7)
-            connection.exec_driver_sql("INSERT INTO schema_migrations (version) VALUES (7)")
+            if 7 not in versions:
+                # Schema v7: optional coordinates and venue classification.
+                existing = _columns(connection, "events")
+                for column, definition in EVENT_V7_ADDITIONS.items():
+                    if column not in existing:
+                        connection.exec_driver_sql(f"ALTER TABLE events ADD COLUMN {column} {definition}")
+                _verify_schema(connection, version=7)
+                connection.exec_driver_sql("INSERT INTO schema_migrations (version) VALUES (7)")
+
+            if 8 not in versions:
+                # SQLite cannot alter a CHECK constraint; copy notifications atomically.
+                connection.exec_driver_sql("""
+                    CREATE TABLE notifications_v8 (
+                        id INTEGER PRIMARY KEY,
+                        recipient_id VARCHAR(64) NOT NULL,
+                        event_id INTEGER NOT NULL,
+                        offer_id INTEGER,
+                        kind VARCHAR(32) NOT NULL,
+                        title VARCHAR(120) NOT NULL,
+                        message VARCHAR(500) NOT NULL,
+                        dedupe_key VARCHAR(180) NOT NULL,
+                        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        read_at DATETIME,
+                        CONSTRAINT ck_notifications_kind CHECK (
+                            kind IN ('registration_confirmed', 'registration_waitlisted',
+                            'seat_offer', 'offer_accepted', 'event_cancelled', 'checked_in',
+                            'reconfirmation_reminder', 'event_updated')
+                        ),
+                        CONSTRAINT uq_notifications_dedupe_key UNIQUE (dedupe_key)
+                    )
+                """)
+                connection.exec_driver_sql("""
+                    INSERT INTO notifications_v8
+                      (id, recipient_id, event_id, offer_id, kind, title, message,
+                       dedupe_key, created_at, read_at)
+                    SELECT id, recipient_id, event_id, offer_id, kind, title, message,
+                           dedupe_key, created_at, read_at FROM notifications
+                """)
+                connection.exec_driver_sql("DROP TABLE notifications")
+                connection.exec_driver_sql("ALTER TABLE notifications_v8 RENAME TO notifications")
+                for index in Notification.__table__.indexes:
+                    index.create(connection, checkfirst=True)
+                _verify_schema(connection, version=8)
+                connection.exec_driver_sql("INSERT INTO schema_migrations (version) VALUES (8)")
+
+            if 9 not in versions:
+                existing = _columns(connection, "events")
+                for column, definition in EVENT_V9_ADDITIONS.items():
+                    if column not in existing:
+                        connection.exec_driver_sql(f"ALTER TABLE events ADD COLUMN {column} {definition}")
+                # SQLite may reject adding NOT NULL + CHECK columns to legacy rows.
+                # Backfill first, then enforce non-null on subsequent writes.
+                connection.exec_driver_sql("""
+                    UPDATE events SET
+                        poster_focus_x = COALESCE(poster_focus_x, 0.5),
+                        poster_focus_y = COALESCE(poster_focus_y, 0.5),
+                        poster_zoom = COALESCE(poster_zoom, 1.0)
+                """)
+                for operation in ("INSERT", "UPDATE"):
+                    connection.exec_driver_sql(f"""
+                        CREATE TRIGGER IF NOT EXISTS ck_events_poster_framing_{operation.lower()}
+                        BEFORE {operation} ON events
+                        WHEN NEW.poster_focus_x IS NULL OR NEW.poster_focus_y IS NULL
+                             OR NEW.poster_zoom IS NULL
+                        BEGIN
+                            SELECT RAISE(ABORT, 'Poster framing cannot be null');
+                        END
+                    """)
+                _verify_schema(connection, version=9)
+                connection.exec_driver_sql("INSERT INTO schema_migrations (version) VALUES (9)")
             connection.commit()
             return True
         except Exception:

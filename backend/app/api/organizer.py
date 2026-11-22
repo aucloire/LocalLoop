@@ -16,6 +16,7 @@ from app.application.events import (
     EventNotEditable,
     cancel_event,
     update_event_draft,
+    update_published_event,
     create_event_draft,
     publish_event,
 )
@@ -216,6 +217,56 @@ def check_in_event_participant(
     except CheckInUnavailable:
         return error_response(409, "CHECKIN_UNAVAILABLE", "A published event and confirmed registration are required")
     return CheckInResult(checked_in=checked_in)
+
+
+class PublishedEventUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    category: str | None = Field(default=None, max_length=64)
+    description: str | None = Field(default=None, max_length=2000)
+    starts_at: AwareDatetime | None = None
+    ends_at: AwareDatetime | None = None
+    location: str | None = Field(default=None, max_length=240)
+
+    @field_validator("title")
+    @classmethod
+    def title_not_blank(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("Title cannot be blank")
+        return value
+
+
+class PublishedEventUpdateResult(BaseModel):
+    changed: bool
+    participants_notified: int
+
+
+@router.patch(
+    "/api/events/{event_id}/published", response_model=PublishedEventUpdateResult,
+    operation_id="update_published_event", responses={
+        401: {"model": ApiError}, 403: {"model": ApiError},
+        404: {"model": ApiError}, 409: {"model": ApiError},
+    },
+)
+def change_published_event(
+    event_id: Annotated[int, Path(ge=1)], body: PublishedEventUpdateRequest,
+    organizer: Annotated[Principal, Depends(require_organizer_account)],
+    sessions: Annotated[sessionmaker[Session], Depends(get_sessions)],
+) -> PublishedEventUpdateResult | JSONResponse:
+    try:
+        changed, notified = update_published_event(
+            sessions, event_id, organizer.user_id, **body.model_dump(exclude_unset=True),
+        )
+    except EventNotFound:
+        return error_response(404, "EVENT_NOT_FOUND", "Event not found")
+    except EventForbidden:
+        return error_response(403, "FORBIDDEN", "Only the event organizer can edit")
+    except EventNotEditable as exc:
+        return error_response(409, "EVENT_NOT_EDITABLE", str(exc))
+    except ValueError as exc:
+        return error_response(409, "EVENT_INVALID", str(exc))
+    return PublishedEventUpdateResult(changed=changed, participants_notified=notified)
 
 
 @router.patch(

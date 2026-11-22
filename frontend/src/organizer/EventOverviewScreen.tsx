@@ -42,7 +42,11 @@ export function EventOverviewScreen({ id }: { id: number }) {
         <InfoCard title="Participants & waitlist">Participant management and check-in are scheduled for the next organizer milestone.</InfoCard>
         <InfoCard title="Attendance reconfirmation" tint="pink">{summary ? `${summary.reconfirmation_unanswered} attendees have not responded yet.` : 'Summary currently unavailable.'}</InfoCard>
         <InfoCard title="Audience insights" tint="yellow">Insights and evidence screens will be added in the next organizer milestone.</InfoCard>
-        <ActionButton label={event.status === 'cancelled' ? 'Event cancelled' : 'Published event · Editing unavailable'} disabled onPress={() => {}} />
+        {event.status === 'published' && event.starts_at && new Date(event.starts_at).getTime() > Date.now()
+          ? <ActionButton label="Edit event" onPress={() => router.push({
+              pathname: '/organizer-event/edit-published/[id]', params: { id: String(event.id) },
+            })} />
+          : <ActionButton label={event.status === 'cancelled' ? 'Event cancelled' : 'Event already started'} disabled onPress={() => {}} />}
       </>}
     </> : null}
   </OrganizerShell>;

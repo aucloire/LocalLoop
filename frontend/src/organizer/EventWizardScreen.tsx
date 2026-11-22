@@ -9,6 +9,9 @@ import { ActionButton, ErrorNotice, InfoCard, LabeledField, Loading, OrganizerSh
 import { BrandHeader, FormField } from '../ui/Elements';
 import { DateTimePicker } from './DateTimePicker';
 import { CategoryPicker } from './CategoryPicker';
+import { PosterPicker } from './PosterPicker';
+import { defaultPosterCrop, type PosterCrop } from './posterApi';
+import { uploadEventPoster, removeEventPoster, updatePosterFraming } from './api';
 import { addInterestQuestion, createDraft, emptyForm, formFromEvent, getInterestQuestions,
   getOrganizerEvent, organizerError, publishDraft, toEventPayload, updateDraft, validateForm, type EventForm, type InterestQuestion } from './api';
 
@@ -30,6 +33,11 @@ export function EventWizardScreen({ eventId }: { eventId?: number }) {
   const [error, setError] = useState<string | null>(null);
   const [existingQuestions, setExistingQuestions] = useState<InterestQuestion[]>([]);
   const [hasChanges, setHasChanges] = useState(false);
+  const [posterUri, setPosterUri] = useState<string | null>(null);
+  const [posterFile, setPosterFile] = useState<string | null>(null);
+  const [posterRemoved, setPosterRemoved] = useState(false);
+  const [posterCrop, setPosterCrop] = useState<PosterCrop>(defaultPosterCrop);
+  const [posterDirty, setPosterDirty] = useState(false);
   const update = <K extends keyof EventForm>(key: K, value: EventForm[K]) => {
     setForm(current => ({ ...current, [key]: value })); setHasChanges(true); setError(null);
   };
@@ -40,7 +48,9 @@ export function EventWizardScreen({ eventId }: { eventId?: number }) {
       const [event, questions] = await Promise.all([getOrganizerEvent(eventId, token), getInterestQuestions(eventId, token)]);
       if (event.status !== 'draft') { setError('Only draft events can be edited.'); return; }
       setForm(formFromEvent(event)); setExistingQuestions(questions.items); setHasChanges(false);
-      setId(eventId);
+      setPosterFile(event.poster_file); setPosterUri(null); setPosterRemoved(false);
+      setPosterCrop({ focus_x: event.poster_focus_x, focus_y: event.poster_focus_y, zoom: event.poster_zoom });
+      setPosterDirty(false); setId(eventId);
     } catch (failure) { setError(organizerError(failure)); }
     finally { setLoading(false); }
   }, [eventId, token]);
@@ -86,6 +96,18 @@ export function EventWizardScreen({ eventId }: { eventId?: number }) {
         const result = await createDraft(payload, token);
         target = result.id; setId(target);
       }
+      if (posterRemoved) {
+        await removeEventPoster(target, token);
+        setPosterRemoved(false);
+      } else if (posterUri) {
+        const uploaded = await uploadEventPoster(target, posterUri, token);
+        setPosterFile(uploaded.poster_file); setPosterUri(null);
+        await updatePosterFraming(target, posterCrop, token);
+        setPosterDirty(false);
+      } else if (posterFile && posterDirty) {
+        await updatePosterFraming(target, posterCrop, token);
+        setPosterDirty(false);
+      }
       // Existing interest questions remain intact; add only new, real questions to drafts.
       if (form.interestPrompt.trim()) {
         const options = form.interestOptions.split(',').map(option => option.trim()).filter(Boolean);
@@ -119,6 +141,10 @@ export function EventWizardScreen({ eventId }: { eventId?: number }) {
         <FormField label="Event name" placeholder="Activity name" value={form.title} onChangeText={v => update('title', v)} maxLength={200}/>
         <CategoryPicker value={form.category} onChange={v => update('category', v)}/>
         <FormField label="Description" placeholder="Describe what participants will do" value={form.description} onChangeText={v => update('description', v)} maxLength={2000}/>
+        <PosterPicker uri={posterUri} posterFile={posterRemoved ? null : posterFile} eventId={id} token={token} crop={posterCrop}
+          onPick={uri => { setPosterUri(uri); setPosterRemoved(false); setPosterDirty(true); setHasChanges(true); }}
+          onRemove={() => { setPosterUri(null); setPosterFile(null); setPosterRemoved(true); setPosterDirty(false); setHasChanges(true); }}
+          onCrop={crop => { setPosterCrop(crop); setPosterDirty(true); setHasChanges(true); }}/>
         <View style={styles.formGroup}><Text style={styles.label}>Format</Text>
           <View style={styles.formatRow}>
             {(['in_person','online'] as const).map(value => <Pressable key={value} accessibilityRole="radio" accessibilityState={{ selected: form.format === value }}
@@ -163,7 +189,7 @@ export function EventWizardScreen({ eventId }: { eventId?: number }) {
         <InfoCard title={form.title || 'Untitled event'} tint="pink">{form.category || 'Activity'} · {form.format === 'in_person' ? 'In person' : 'Online'} · {form.location || 'Location TBA'}</InfoCard>
         <InfoCard title="Schedule" tint="yellow">{form.day ? displayDay(form.day) : 'Date TBA'} · {form.startTime || '--:--'}–{form.endTime || '--:--'} WIB</InfoCard>
         <InfoCard title="Registration" tint="blue">{form.capacity} spots · Waitlist {form.waitlist ? 'enabled' : 'disabled'}{form.deadline ? ` · Closes ${displayDay(form.deadline)}` : ''}</InfoCard>
-        <InfoCard title="Before you publish">Review your cancellation rules and participant communication. Once published, this backend does not allow editing the event.</InfoCard>
+        <InfoCard title="Before you publish">Review your cancellation rules and participant communication. Published events can receive controlled corrections before they start.</InfoCard>
       </> : null}
       <ErrorNotice message={error}/>
       {step < 4 ? <ActionButton label={['Continue to Schedule', 'Continue to Registration →', 'Continue to Review →'][step - 1]} onPress={advance} disabled={busy || incomplete}/> :

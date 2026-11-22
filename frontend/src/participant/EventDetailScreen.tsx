@@ -3,6 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { theme } from '../theme';
+import { EventPosterImage } from '../ui/EventPosterImage';
 import { EmptyState, ErrorState, ParticipantShell } from './Components';
 import { eventTime, fetchEvent, formatEventDate, type Event } from './api';
 import { useSavedEvents } from './SavedEvents';
@@ -31,7 +32,10 @@ export function EventDetailScreen() {
   const canJoin = Boolean(event && !registrationClosed && !registrationNotOpen && !ended);
   return <ParticipantShell>
     <View style={styles.hero}>
-      <View style={styles.circleYellow} /><View style={styles.circlePink} /><View style={styles.circleBlue} />
+      {event?.poster_file ? <EventPosterImage eventId={event.id} file={event.poster_file}
+        crop={{ focus_x: 0.5, focus_y: 0.5, zoom: 1 }} fit="contain"/> : <>
+        <View style={styles.circleYellow} /><View style={styles.circlePink} /><View style={styles.circleBlue} />
+      </>}
       <Pressable style={styles.back} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Go back">
         <Ionicons name="chevron-back" size={20} color={theme.blue}/>
       </Pressable>

@@ -10,6 +10,10 @@ export type Event = {
   capacity: number;
   waitlist_enabled: boolean;
   category?: string | null;
+  poster_file?: string | null;
+  poster_focus_x?: number;
+  poster_focus_y?: number;
+  poster_zoom?: number;
   description?: string | null;
   event_format?: 'in_person' | 'online' | null;
   starts_at?: string | null;

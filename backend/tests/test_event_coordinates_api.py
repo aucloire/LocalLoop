@@ -105,14 +105,14 @@ def test_schema_v6_to_v7_preserves_existing_event_records(tmp_path: Path):
                 CONSTRAINT ck_events_format CHECK (event_format IS NULL OR event_format IN ('in_person','online'))
             )""")
             conn.exec_driver_sql("INSERT INTO events (id,title,capacity,status,waitlist_enabled) VALUES (71,'Historical event',6,'published',0)")
-            conn.exec_driver_sql("DELETE FROM schema_migrations WHERE version=7")
+            conn.exec_driver_sql("DELETE FROM schema_migrations WHERE version >= 7")
             conn.commit()
         assert migrate_database(engine) is True
         check_database_ready(engine)
         with engine.connect() as conn:
             assert conn.exec_driver_sql("SELECT title,capacity,latitude,longitude,venue_type FROM events WHERE id=71").one() == (
                 "Historical event", 6, None, None, None)
-            assert conn.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == CURRENT_SCHEMA_VERSION == 7
+            assert conn.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == CURRENT_SCHEMA_VERSION == 9
         assert migrate_database(engine) is False
     finally:
         engine.dispose()

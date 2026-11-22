@@ -55,6 +55,7 @@ def require_partner_api_key(
     "/api/public/events",
     response_model=EventListResponse,
     response_model_exclude_none=True,
+    response_model_exclude_defaults=True,
     operation_id="list_partner_events",
     responses={
         401: {"model": ApiError, "description": "Missing or invalid partner API key"},
@@ -79,6 +80,7 @@ def list_partner_events(
     "/api/public/events/{event_id}",
     response_model=EventSummary,
     response_model_exclude_none=True,
+    response_model_exclude_defaults=True,
     operation_id="get_partner_event",
     responses={
         401: {"model": ApiError, "description": "Missing or invalid partner API key"},
