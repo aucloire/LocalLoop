@@ -8,6 +8,7 @@ import { theme } from '../theme';
 import { ActionButton, ErrorNotice, InfoCard, LabeledField, Loading, OrganizerShell, organizerStyles } from './Components';
 import { BrandHeader, FormField } from '../ui/Elements';
 import { DateTimePicker } from './DateTimePicker';
+import { CategoryPicker } from './CategoryPicker';
 import { addInterestQuestion, createDraft, emptyForm, formFromEvent, getInterestQuestions,
   getOrganizerEvent, organizerError, publishDraft, toEventPayload, updateDraft, validateForm, type EventForm, type InterestQuestion } from './api';
 
@@ -110,13 +111,13 @@ export function EventWizardScreen({ eventId }: { eventId?: number }) {
     <BrandHeader title={header.title} subtitle={header.subtitle} onBack={goBack} />
     {loading ? <Loading/> : <>
       {eventId && step === 1 ? <View style={styles.draftBadge}><Text style={styles.draftText}>DRAFT</Text></View> : null}
-      {step > 1 ? <View style={styles.progressBlock}>
+      <View style={styles.progressBlock}>
         <View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${step * 25}%` }]} /></View>
         <Text style={styles.progressLabel}>STEP {step} OF 4</Text>
-      </View> : null}
+      </View>
       {step === 1 ? <>
         <FormField label="Event name" placeholder="Activity name" value={form.title} onChangeText={v => update('title', v)} maxLength={200}/>
-        <FormField label="Category" placeholder="Workshop / Seminar / Sports / ..." value={form.category} onChangeText={v => update('category', v)} maxLength={64}/>
+        <CategoryPicker value={form.category} onChange={v => update('category', v)}/>
         <FormField label="Description" placeholder="Describe what participants will do" value={form.description} onChangeText={v => update('description', v)} maxLength={2000}/>
         <View style={styles.formGroup}><Text style={styles.label}>Format</Text>
           <View style={styles.formatRow}>
@@ -127,8 +128,7 @@ export function EventWizardScreen({ eventId }: { eventId?: number }) {
             </Pressable>)}
           </View>
         </View>
-        {eventId ? <InfoCard title="Editing a draft" tint="blue">Changes update the existing draft. No new event is created.</InfoCard> :
-          <View style={styles.stepsBox}><Text style={styles.stepsText}>1 Info   2 Schedule   3 Registration   4 Review</Text></View>}
+        {eventId ? <InfoCard title="Editing a draft" tint="blue">Changes update the existing draft. No new event is created.</InfoCard> : null}
       </> : null}
       {step === 2 ? <>
         <DateTimePicker label="Start date" mode="date" placeholder="Select a date" value={form.day} onChange={v => update('day', v)}/>
@@ -167,8 +167,8 @@ export function EventWizardScreen({ eventId }: { eventId?: number }) {
       </> : null}
       <ErrorNotice message={error}/>
       {step < 4 ? <ActionButton label={['Continue to Schedule', 'Continue to Registration →', 'Continue to Review →'][step - 1]} onPress={advance} disabled={busy || incomplete}/> :
-        <ActionButton label={eventId ? 'Publish this draft' : 'Publish event'} kind="coral" onPress={() => void submit(true)} busy={busy} disabled={incomplete}/>}
-      <ActionButton label={eventId ? 'Save changes to draft' : 'Save as draft'} onPress={() => void submit(false)} busy={busy} disabled={incomplete}/>
+        <ActionButton label={eventId ? 'Publish this draft' : 'Publish event'} onPress={() => void submit(true)} busy={busy} disabled={incomplete}/>}
+      <ActionButton label={eventId ? 'Save changes to draft' : 'Save as draft'} kind="secondary" onPress={() => void submit(false)} busy={busy} disabled={incomplete}/>
       {step > 1 ? <Pressable accessibilityRole="button" disabled={busy} onPress={() => { setError(null); setStep(current => current - 1); }} style={styles.previous}>
         <Text style={styles.previousText}>← Previous step</Text>
       </Pressable> : null}
@@ -187,8 +187,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12, alignItems: 'center', justifyContent: 'space-between', flexDirection: 'row', backgroundColor: theme.surface },
   formatSelected: { backgroundColor: theme.paleBlue },
   formatLabel: { fontFamily: theme.fontRegular, color: theme.ink, fontSize: 13 },
-  stepsBox: { borderWidth: 1, borderColor: theme.border, borderRadius: 16, padding: 16, minHeight: 60, justifyContent: 'center' },
-  stepsText: { fontFamily: theme.fontBold, color: theme.blue, fontSize: 12, lineHeight: 18 },
   choiceCard: { minHeight: 89, borderRadius: 17, borderWidth: 1, borderColor: theme.border, padding: 16, gap: 8,
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   choiceText: { flex: 1, gap: 8 }, choiceTitle: { fontFamily: theme.fontBold, color: theme.blue, fontSize: 14 },

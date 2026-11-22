@@ -44,12 +44,12 @@ export function InfoCard({ title, children, tint = 'white' }: { title: string; c
   </View>;
 }
 export function ActionButton({ label, onPress, disabled = false, busy = false, kind = 'blue' }: {
-  label: string; onPress(): void; disabled?: boolean; busy?: boolean; kind?: 'blue' | 'coral';
+  label: string; onPress(): void; disabled?: boolean; busy?: boolean; kind?: 'blue' | 'coral' | 'secondary';
 }) {
   return <Pressable accessibilityRole="button" accessibilityState={{ disabled: disabled || busy, busy }}
-    disabled={disabled || busy} onPress={onPress} style={({ pressed }) => [styles.button, kind === 'coral' && styles.coral,
+    disabled={disabled || busy} onPress={onPress} style={({ pressed }) => [styles.button, kind === 'coral' && styles.coral, kind === 'secondary' && styles.secondary,
       (disabled || busy) && styles.disabled, pressed && !disabled && !busy && styles.pressed]}>
-    {busy ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Text style={[styles.buttonText, disabled && styles.disabledText]}>{label}</Text>}
+    {busy ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Text style={[styles.buttonText, kind === 'secondary' && styles.secondaryText, disabled && styles.disabledText]}>{label}</Text>}
   </Pressable>;
 }
 export function LabeledField({ label, value, onChangeText, multiline, placeholder, keyboardType, editable = true, maxLength }: {
@@ -107,8 +107,10 @@ const styles = StyleSheet.create({
   infoBody: { fontFamily: theme.fontRegular, fontSize: 12, color: theme.ink, lineHeight: 17 },
   button: { minHeight: 50, backgroundColor: theme.blue, borderWidth: 1, borderColor: theme.border,
     borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
-  coral: { backgroundColor: '#F77279' }, disabled: { backgroundColor: '#C6D3DB', borderColor: '#C6D3DB' },
-  buttonText: { color: '#FFFFFF', fontFamily: theme.fontBold, fontSize: 14 }, disabledText: { color: theme.muted },
+  coral: { backgroundColor: '#F77279' }, secondary: { backgroundColor: theme.paleBlue },
+  disabled: { backgroundColor: '#C6D3DB', borderColor: '#C6D3DB' },
+  buttonText: { color: '#FFFFFF', fontFamily: theme.fontBold, fontSize: 14 },
+  secondaryText: { color: theme.blue }, disabledText: { color: theme.muted },
   formGroup: { gap: 9 }, formLabel: { fontFamily: theme.fontBold, fontSize: 13, color: theme.ink },
   textField: { height: 54, borderRadius: 16, borderColor: theme.border, borderWidth: 1, backgroundColor: theme.surface,
     color: theme.ink, fontSize: 13, fontFamily: theme.fontRegular, paddingHorizontal: 15, paddingVertical: 12 },
