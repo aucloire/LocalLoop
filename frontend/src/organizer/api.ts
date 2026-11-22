@@ -14,7 +14,10 @@ export type OrganizerDashboard = {
   event_count: number; draft_events: number; published_events: number; cancelled_events: number;
   confirmed_registrations: number; waitlisted_registrations: number; checked_in: number;
 };
-export type ParticipationSummary = { reconfirmation_unanswered: number; confirmed: number; event_id: number };
+export type ParticipationSummary = { reconfirmation_unanswered: number; confirmed: number; waitlisted: number; checked_in: number; event_id: number;
+  cancelled: number; pending_offers: number; reconfirmed_attending: number;
+  reconfirmed_not_attending: number; reconfirmed_unsure: number;
+};
 export type InterestQuestion = { id: number; prompt: string; options: string[] };
 export type EventPayload = {
   title: string; capacity: number; waitlist_enabled: boolean;
@@ -27,6 +30,18 @@ export const getOrganizerEvents = (token: string) => request<{ items: OrganizerE
 export const getOrganizerDashboard = (token: string) => request<OrganizerDashboard>('/api/organizer/dashboard', { token });
 export const getOrganizerEvent = (id: number, token: string) => request<OrganizerEvent>(`/api/organizer/events/${id}`, { token });
 export const getParticipationSummary = (id: number, token: string) => request<ParticipationSummary>(`/api/events/${id}/participation-summary`, { token });
+export type ParticipantRosterItem = {
+  registration_id: number; participant_id: string; full_name: string | null;
+  status: 'confirmed' | 'waitlisted' | 'cancelled'; registered_at: string;
+  reconfirmation_intent: 'attending' | 'not_attending' | 'unsure' | null;
+  checked_in_at: string | null;
+};
+export const getEventParticipants = (id: number, token: string) =>
+  request<{ items: ParticipantRosterItem[] }>(`/api/events/${id}/participants`, { token });
+export const checkInParticipant = (id: number, participantId: string, token: string) =>
+  request<{ checked_in: boolean }>(`/api/events/${id}/checkins`, {
+    method: 'POST', token, body: { participant_id: participantId },
+  });
 export const getInterestQuestions = (id: number, token: string) => request<{ items: InterestQuestion[] }>(`/api/organizer/events/${id}/interest-questions`, { token });
 export const createDraft = (payload: EventPayload, token: string) => request<{ id: number; status: 'draft' }>('/api/events', { token, method: 'POST', body: payload });
 export const updateDraft = (id: number, payload: EventPayload, token: string) => request(`/api/events/${id}`, { token, method: 'PATCH', body: payload });

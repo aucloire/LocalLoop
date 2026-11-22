@@ -1,10 +1,20 @@
 import React, { useCallback, useState } from 'react';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { theme } from '../theme';
-import { eventDisplayStatus, getOrganizerEvent, organizerError, getParticipationSummary, wibDate, wibTime, type OrganizerEvent, type ParticipationSummary } from './api';
-import { ActionButton, ErrorNotice, Header, InfoCard, Loading, OrganizerShell } from './Components';
+import { eventDisplayStatus, getOrganizerEvent, organizerError, getParticipationSummary, wibDate,
+  type OrganizerEvent, type ParticipationSummary } from './api';
+import { ActionButton, ErrorNotice, Header, Loading, OrganizerShell } from './Components';
+
+const links = [
+  { title: 'Participants & waitlist', detail: 'View registrations and capacity', route: 'participants' },
+  { title: 'Attendance reconfirmation', detail: 'Request and track reconfirmation', route: 'reconfirmation' },
+  { title: 'Check-in', detail: 'Record attendance on event day', route: 'checkin' },
+  { title: 'Audience Insights', detail: 'Review registrations and attendance', route: 'audience' },
+] as const;
+
 export function EventOverviewScreen({ id }: { id: number }) {
   const router = useRouter();
   const { state } = useAuth();
@@ -18,7 +28,7 @@ export function EventOverviewScreen({ id }: { id: number }) {
     setLoading(true); setError(null);
     try {
       const owned = await getOrganizerEvent(id, token);
-      setEvent(owned);
+      setEvent(owned); setSummary(null);
       if (owned.status === 'published') {
         try { setSummary(await getParticipationSummary(id, token)); }
         catch { setSummary(null); }
@@ -27,28 +37,52 @@ export function EventOverviewScreen({ id }: { id: number }) {
     finally { setLoading(false); }
   }, [id, token]);
   useFocusEffect(useCallback(() => { void load(); }, [load]));
+  const open = (route: typeof links[number]['route']) => {
+    const paths = {
+      participants: '/organizer-event/participants/[id]',
+      reconfirmation: '/organizer-event/reconfirmation/[id]',
+      checkin: '/organizer-event/checkin/[id]',
+      audience: '/organizer-event/audience/[id]',
+    } as const;
+    router.push({ pathname: paths[route], params: { id: String(id) } });
+  };
   return <OrganizerShell>
-    <Header title="Manage event" subtitle={event?.title || 'Your activity'} back/>
-    {loading ? <Loading/> : error ? <ErrorNotice message={error} retry={() => void load()}/> : event ? <>
-      <InfoCard title={eventDisplayStatus(event)} tint="blue">
-        {event.starts_at ? `${wibDate(event.starts_at)} · ${wibTime(event.starts_at)}` : 'Schedule not set yet'}
-        {summary ? ` · ${summary.confirmed} of ${event.capacity} spots filled` : ` · Capacity ${event.capacity}`}
-      </InfoCard>
+    <Header title="Manage event" subtitle={event?.title || 'Your activity'} back />
+    {loading ? <Loading /> : error ? <ErrorNotice message={error} retry={() => void load()} /> : event ? <>
+      <View style={styles.statusCard}>
+        <View style={styles.badge}><Text style={styles.badgeText}>{eventDisplayStatus(event)}</Text></View>
+        <Text style={styles.date}>{wibDate(event.starts_at)}</Text>
+        <Text style={styles.detail}>{summary ? `${summary.confirmed} of ${event.capacity} spots filled` : `Capacity ${event.capacity}`}</Text>
+      </View>
       {event.status === 'draft' ? <>
-        <InfoCard title="Finish your draft">Add the schedule and registration settings before publishing.</InfoCard>
-        <ActionButton label="Edit draft" onPress={() => router.push({ pathname: '/organizer-event/edit/[id]', params: { id: String(event.id) } })}/>
+        <Text style={styles.detail}>Complete the event before publishing to enable participant management.</Text>
+        <ActionButton label="Edit draft" onPress={() => router.push({ pathname: '/organizer-event/edit/[id]', params: { id: String(id) } })} />
       </> : <>
-        <Text style={styles.section}>Event management</Text>
-        <InfoCard title="Participants & waitlist">Participant management and check-in are scheduled for the next organizer milestone.</InfoCard>
-        <InfoCard title="Attendance reconfirmation" tint="pink">{summary ? `${summary.reconfirmation_unanswered} attendees have not responded yet.` : 'Summary currently unavailable.'}</InfoCard>
-        <InfoCard title="Audience insights" tint="yellow">Insights and evidence screens will be added in the next organizer milestone.</InfoCard>
+        <View style={styles.links}>{links.map(link => <Pressable key={link.route} accessibilityRole="button"
+          accessibilityLabel={link.title} onPress={() => open(link.route)} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+          <View style={styles.linkBody}><Text style={styles.linkTitle}>{link.title}</Text>
+            <Text style={styles.detail}>{link.detail}</Text></View>
+          <Ionicons name="chevron-forward" color={theme.blue} size={17} />
+        </Pressable>)}</View>
         {event.status === 'published' && event.starts_at && new Date(event.starts_at).getTime() > Date.now()
-          ? <ActionButton label="Edit event" onPress={() => router.push({
-              pathname: '/organizer-event/edit-published/[id]', params: { id: String(event.id) },
-            })} />
-          : <ActionButton label={event.status === 'cancelled' ? 'Event cancelled' : 'Event already started'} disabled onPress={() => {}} />}
+          ? <ActionButton label="Edit event" onPress={() => router.push({ pathname: '/organizer-event/edit-published/[id]', params: { id: String(id) } })} />
+          : <Text style={styles.detail}>{event.status === 'cancelled' ? 'Event cancelled' : 'Editing is unavailable after the event starts.'}</Text>}
       </>}
     </> : null}
   </OrganizerShell>;
 }
-const styles = StyleSheet.create({ section: { color: theme.ink, fontFamily: theme.fontBold, fontSize: 20 } });
+const styles = StyleSheet.create({
+  statusCard: { borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface,
+    borderRadius: 16, padding: 16, gap: 15 },
+  badge: { backgroundColor: theme.paleBlue, borderWidth: 1, borderColor: theme.border,
+    borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6, alignSelf: 'flex-start' },
+  badgeText: { color: theme.blue, fontFamily: theme.fontBold, fontSize: 11 },
+  date: { fontFamily: theme.fontBold, color: theme.ink, fontSize: 16 },
+  detail: { fontFamily: theme.fontRegular, color: theme.muted, fontSize: 12, lineHeight: 17 },
+  links: { gap: 10 },
+  link: { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, borderRadius: 16,
+    minHeight: 62, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  linkBody: { flex: 1, gap: 5 },
+  linkTitle: { fontFamily: theme.fontBold, color: theme.ink, fontSize: 13 },
+  pressed: { opacity: 0.75 },
+});

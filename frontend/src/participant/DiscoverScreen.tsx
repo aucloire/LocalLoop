@@ -3,6 +3,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { theme } from '../theme';
+import { useAuth } from '../auth/AuthProvider';
+import { request } from '../api/client';
 import { ActivityRow, EmptyState, ErrorState, ParticipantShell, SearchField, SectionTitle } from './Components';
 import { fetchEvents, type Event } from './api';
 
@@ -14,6 +16,9 @@ const categories = [
 ] as const;
 export function DiscoverScreen() {
   const router = useRouter();
+  const { state } = useAuth();
+  const token = state.kind === 'signedIn' ? state.stored.token : '';
+  const [unread, setUnread] = useState(0);
   const [query, setQuery] = useState('');
   const [events, setEvents] = useState<Event[]>([]);
   const [busy, setBusy] = useState(true);
@@ -25,14 +30,23 @@ export function DiscoverScreen() {
     finally { setBusy(false); }
   }, []);
   useFocusEffect(useCallback(() => { void load(); }, [load]));
+  useFocusEffect(useCallback(() => {
+    let live = true;
+    if (token) void request<{ unread_count: number }>('/api/notifications/me?limit=1', { token })
+      .then(result => { if (live) setUnread(result.unread_count); })
+      .catch(() => { if (live) setUnread(0); });
+    return () => { live = false; };
+  }, [token]));
   function goExplore(category?: string) {
     router.push({ pathname: '/explore', params: { ...(category ? { category } : {}), ...(query ? { q: query } : {}) } });
   }
   return <ParticipantShell tab="Discover">
     <View style={styles.brandRow}>
       <Text style={styles.brand}>localloop.</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Notifications" onPress={() => router.push('/participant-notifications')}>
+      <Pressable accessibilityRole="button" accessibilityLabel={unread > 0 ? `${unread} unread notifications` : 'Notifications'}
+        onPress={() => router.push('/participant-notifications')} style={styles.bell}>
         <Ionicons name="notifications-outline" size={21} color={theme.blue} />
+        {unread > 0 ? <View style={styles.dot} /> : null}
       </Pressable>
     </View>
     <View style={styles.headline}>
@@ -65,6 +79,9 @@ export function DiscoverScreen() {
   </ParticipantShell>;
 }
 const styles = StyleSheet.create({
+  bell: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
+  dot: { position: 'absolute', width: 10, height: 10, right: 0, top: 0,
+    backgroundColor: '#F77279', borderRadius: 5, borderWidth: 1, borderColor: '#FFFFFF' },
   brandRow: { marginTop: 0, height: 30, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   brand: { fontFamily: theme.fontBold, fontSize: 24, color: theme.blue, includeFontPadding: false },
   headline: { gap: 14 },

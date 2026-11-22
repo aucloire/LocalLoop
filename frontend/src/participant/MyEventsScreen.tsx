@@ -3,10 +3,19 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { theme } from '../theme';
+import { EventPosterImage } from '../ui/EventPosterImage';
 import { ActivityRow, EmptyState, ErrorState, PageHeading, ParticipantShell, SectionTitle } from './Components';
 import { fetchEvents, fetchMyRegistrations, formatEventDate, registrationTab, type Event, type MyRegistration } from './api';
 import { useSavedEvents } from './SavedEvents';
 const tabs = ['Upcoming', 'Waitlist', 'Past'] as const;
+
+function RegistrationPoster({ event, index }: { event?: Event; index: number }) {
+  return <View style={[styles.thumbnail, { backgroundColor: index % 2 ? theme.paleBlue : theme.palePink }]}>
+    {event?.poster_file ? <EventPosterImage eventId={event.id} file={event.poster_file}
+      crop={{ focus_x: event.poster_focus_x ?? 0.5, focus_y: event.poster_focus_y ?? 0.5, zoom: event.poster_zoom ?? 1 }} />
+      : <View style={styles.circle} />}
+  </View>;
+}
 export function MyEventsScreen() {
   const router = useRouter();
   const { state } = useAuth();
@@ -43,7 +52,7 @@ export function MyEventsScreen() {
       filtered.length ? filtered.map((registration, index) => <Pressable key={registration.id}
         style={styles.registrationRow} onPress={() => router.push({ pathname: '/participation/[id]', params: { id: String(registration.id) } })}
         accessibilityRole="button" accessibilityLabel={`View participation for ${registration.event_title}`}>
-        <View style={[styles.thumbnail, { backgroundColor: index % 2 ? theme.paleBlue : theme.palePink }]}><View style={styles.circle}/></View>
+        <RegistrationPoster event={catalog.find(event => event.id === registration.event_id)} index={index} />
         <View style={styles.info}><Text style={styles.eventTitle} numberOfLines={2}>{registration.event_title}</Text>
           <Text style={styles.date}>{formatEventDate(registration.event_starts_at)} · {registration.status}</Text>
           <Text style={styles.link}>View activity  ›</Text></View>

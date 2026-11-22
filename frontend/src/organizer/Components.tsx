@@ -3,6 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAuth } from '../auth/AuthProvider';
 import { theme } from '../theme';
 import { BrandHeader } from '../ui/Elements';
 import { EventPosterImage } from '../ui/EventPosterImage';
@@ -50,7 +51,7 @@ export function ActionButton({ label, onPress, disabled = false, busy = false, k
   return <Pressable accessibilityRole="button" accessibilityState={{ disabled: disabled || busy, busy }}
     disabled={disabled || busy} onPress={onPress} style={({ pressed }) => [styles.button, kind === 'coral' && styles.coral, kind === 'secondary' && styles.secondary,
       (disabled || busy) && styles.disabled, pressed && !disabled && !busy && styles.pressed]}>
-    {busy ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Text style={[styles.buttonText, kind === 'secondary' && styles.secondaryText, disabled && styles.disabledText]}>{label}</Text>}
+    {busy ? <ActivityIndicator color={kind === 'secondary' ? theme.blue : '#FFFFFF'} size="small" /> : <Text style={[styles.buttonText, kind === 'secondary' && styles.secondaryText, disabled && styles.disabledText]}>{label}</Text>}
   </Pressable>;
 }
 export function LabeledField({ label, value, onChangeText, multiline, placeholder, keyboardType, editable = true, maxLength }: {
@@ -74,12 +75,14 @@ export function ErrorNotice({ message, retry }: { message: string | null; retry?
 export function EmptyMessage({ children }: { children: ReactNode }) { return <Text style={styles.empty}>{children}</Text>; }
 export function EventCard({ event, onPress, compact = false }: { event: OrganizerEvent; onPress(): void; compact?: boolean }) {
   const status = eventDisplayStatus(event);
+  const { state } = useAuth();
+  const posterToken = event.status === 'published' || state.kind !== 'signedIn' ? undefined : state.stored.token;
   return <Pressable accessibilityRole="button" accessibilityLabel={`View ${event.title}`} onPress={onPress}
     style={({ pressed }) => [styles.eventCard, compact && styles.eventCompact, pressed && styles.pressed]}>
-    {compact ? <View style={styles.eventPoster}>{event.poster_file && event.status === 'published'
-      ? <EventPosterImage eventId={event.id} file={event.poster_file}
+    <View style={styles.eventPoster}>{event.poster_file
+      ? <EventPosterImage eventId={event.id} file={event.poster_file} token={posterToken}
           crop={{ focus_x: event.poster_focus_x, focus_y: event.poster_focus_y, zoom: event.poster_zoom }}/>
-      : <View style={styles.eventCircle}/>}</View> : null}
+      : <View style={styles.eventCircle}/>}</View>
     <View style={styles.eventText}>
       {compact ? null : <Text style={styles.eventStatus}>{status.toUpperCase()}</Text>}
       <Text style={styles.eventTitle} numberOfLines={2}>{event.title}</Text>
@@ -111,7 +114,7 @@ const styles = StyleSheet.create({
   infoBody: { fontFamily: theme.fontRegular, fontSize: 12, color: theme.ink, lineHeight: 17 },
   button: { minHeight: 50, backgroundColor: theme.blue, borderWidth: 1, borderColor: theme.border,
     borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
-  coral: { backgroundColor: '#F77279' }, secondary: { backgroundColor: theme.paleBlue },
+  coral: { backgroundColor: '#F77279' }, secondary: { backgroundColor: '#FFFFFF' },
   disabled: { backgroundColor: '#C6D3DB', borderColor: '#C6D3DB' },
   buttonText: { color: '#FFFFFF', fontFamily: theme.fontBold, fontSize: 14 },
   secondaryText: { color: theme.blue }, disabledText: { color: theme.muted },

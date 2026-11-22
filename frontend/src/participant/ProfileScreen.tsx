@@ -26,6 +26,9 @@ export function ProfileScreen() {
     <BrandHeader title="Profile & Settings" subtitle="Manage your LocalLoop account." />
     <View style={styles.profile}><Text style={styles.name}>Hello, {name}</Text><Text style={styles.email}>{email}</Text></View>
     <View style={styles.row}><Text style={styles.label}>Account type</Text><Text style={styles.value}>Participant</Text></View>
+    <Pressable style={styles.row} onPress={() => router.push('/account-settings')} accessibilityRole="button">
+      <Text style={styles.label}>Account settings</Text><Text style={styles.value}>Edit profile ›</Text>
+    </Pressable>
     <Pressable style={styles.row} onPress={() => router.push('/participant-notifications')} accessibilityRole="button">
       <Text style={styles.label}>Notifications</Text><Text style={styles.value}>›</Text>
     </Pressable>

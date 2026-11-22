@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useRouter } from 'expo-router';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { theme } from '../theme';
 import { Header, OrganizerShell } from './Components';
 export function OrganizerProfileScreen() {
+  const router = useRouter();
   const { state, signOut } = useAuth();
   const [busy, setBusy] = useState(false);
   const name = state.kind === 'signedIn' ? state.profile.full_name || 'Organizer' : 'Organizer';
@@ -19,6 +21,9 @@ export function OrganizerProfileScreen() {
     <Header title="Profile & Settings" subtitle="Manage your organizer account." />
     <View style={styles.card}><Text style={styles.title}>{name}</Text><Text style={styles.email}>{email}</Text></View>
     <View style={styles.card}><Text style={styles.title}>Account type</Text><Text style={styles.email}>Organizer</Text></View>
+    <Pressable accessibilityRole="button" onPress={() => router.push('/account-settings')} style={styles.card}>
+      <Text style={styles.title}>Account settings</Text><Text style={styles.email}>Edit your profile ›</Text>
+    </Pressable>
     <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy} onPress={ask} style={styles.signOut}>
       <Ionicons name="log-out-outline" size={22} color={theme.danger}/><Text style={styles.signOutText}>Sign out</Text>
     </Pressable>

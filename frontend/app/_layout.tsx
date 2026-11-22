@@ -21,6 +21,9 @@ function GuardedStack() {
         <Stack.Screen name="login" />
         <Stack.Screen name="register" />
       </Stack.Protected>
+      <Stack.Protected guard={state.kind === 'signedIn'}>
+        <Stack.Screen name="account-settings" />
+      </Stack.Protected>
       <Stack.Protected guard={state.kind === 'signedIn' && state.profile.role === 'participant'}>
         <Stack.Screen name="participant-home" />
         <Stack.Screen name="explore" />
@@ -29,6 +32,7 @@ function GuardedStack() {
         <Stack.Screen name="registration-result" />
         <Stack.Screen name="my-events" />
         <Stack.Screen name="participation/[id]" />
+        <Stack.Screen name="cancel-registration/[id]" />
         <Stack.Screen name="reconfirmation/[id]" />
         <Stack.Screen name="participant-profile" />
         <Stack.Screen name="participant-notifications" />
@@ -42,6 +46,11 @@ function GuardedStack() {
         <Stack.Screen name="organizer-event/[id]" />
         <Stack.Screen name="organizer-event/edit/[id]" />
         <Stack.Screen name="organizer-event/edit-published/[id]" />
+        <Stack.Screen name="organizer-event/participants/[id]" />
+        <Stack.Screen name="organizer-event/reconfirmation/[id]" />
+        <Stack.Screen name="organizer-event/checkin/[id]" />
+        <Stack.Screen name="organizer-event/audience/[id]" />
+        <Stack.Screen name="organizer-event/evidence/[id]" />
       </Stack.Protected>
     </Stack>
   </SavedEventsProvider>;
