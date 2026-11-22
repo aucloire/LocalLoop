@@ -8,7 +8,7 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "expo customize tsconfig.json && tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "expo:check": "expo install --check"
   },
