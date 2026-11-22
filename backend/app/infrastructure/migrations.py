@@ -8,7 +8,7 @@ from sqlalchemy import Connection, Engine, inspect
 
 from app.domain.models import AuthRateLimit, Base, InterestQuestion, InterestResponse, Notification
 
-CURRENT_SCHEMA_VERSION = 7
+CURRENT_SCHEMA_VERSION = 8
 AUDIENCE_TABLES = {"interest_questions", "interest_responses"}
 NOTIFICATION_TABLE = Notification.__tablename__
 RATE_LIMIT_TABLE = AuthRateLimit.__tablename__
@@ -228,13 +228,50 @@ def migrate_database(engine: Engine) -> bool:
                 _verify_schema(connection, version=6)
                 connection.exec_driver_sql("INSERT INTO schema_migrations (version) VALUES (6)")
 
-            # Schema v7: optional coordinates and venue classification.
-            existing = _columns(connection, "events")
-            for column, definition in EVENT_V7_ADDITIONS.items():
-                if column not in existing:
-                    connection.exec_driver_sql(f"ALTER TABLE events ADD COLUMN {column} {definition}")
-            _verify_schema(connection, version=7)
-            connection.exec_driver_sql("INSERT INTO schema_migrations (version) VALUES (7)")
+            if 7 not in versions:
+                # Schema v7: optional coordinates and venue classification.
+                existing = _columns(connection, "events")
+                for column, definition in EVENT_V7_ADDITIONS.items():
+                    if column not in existing:
+                        connection.exec_driver_sql(f"ALTER TABLE events ADD COLUMN {column} {definition}")
+                _verify_schema(connection, version=7)
+                connection.exec_driver_sql("INSERT INTO schema_migrations (version) VALUES (7)")
+
+            if 8 not in versions:
+                # SQLite cannot alter a CHECK constraint; copy notifications atomically.
+                connection.exec_driver_sql("""
+                    CREATE TABLE notifications_v8 (
+                        id INTEGER PRIMARY KEY,
+                        recipient_id VARCHAR(64) NOT NULL,
+                        event_id INTEGER NOT NULL,
+                        offer_id INTEGER,
+                        kind VARCHAR(32) NOT NULL,
+                        title VARCHAR(120) NOT NULL,
+                        message VARCHAR(500) NOT NULL,
+                        dedupe_key VARCHAR(180) NOT NULL,
+                        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        read_at DATETIME,
+                        CONSTRAINT ck_notifications_kind CHECK (
+                            kind IN ('registration_confirmed', 'registration_waitlisted',
+                            'seat_offer', 'offer_accepted', 'event_cancelled', 'checked_in',
+                            'reconfirmation_reminder', 'event_updated')
+                        ),
+                        CONSTRAINT uq_notifications_dedupe_key UNIQUE (dedupe_key)
+                    )
+                """)
+                connection.exec_driver_sql("""
+                    INSERT INTO notifications_v8
+                      (id, recipient_id, event_id, offer_id, kind, title, message,
+                       dedupe_key, created_at, read_at)
+                    SELECT id, recipient_id, event_id, offer_id, kind, title, message,
+                           dedupe_key, created_at, read_at FROM notifications
+                """)
+                connection.exec_driver_sql("DROP TABLE notifications")
+                connection.exec_driver_sql("ALTER TABLE notifications_v8 RENAME TO notifications")
+                for index in Notification.__table__.indexes:
+                    index.create(connection, checkfirst=True)
+                _verify_schema(connection, version=8)
+                connection.exec_driver_sql("INSERT INTO schema_migrations (version) VALUES (8)")
             connection.commit()
             return True
         except Exception:

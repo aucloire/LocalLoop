@@ -208,7 +208,7 @@ class Notification(Base):
         CheckConstraint(
             "kind IN ('registration_confirmed', 'registration_waitlisted', "
             "'seat_offer', 'offer_accepted', 'event_cancelled', "
-            "'checked_in', 'reconfirmation_reminder')",
+            "'checked_in', 'reconfirmation_reminder', 'event_updated')",
             name="ck_notifications_kind",
         ),
         UniqueConstraint("dedupe_key", name="uq_notifications_dedupe_key"),

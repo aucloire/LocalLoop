@@ -20,6 +20,7 @@ router = APIRouter(tags=["Notifications"])
 NotificationKind = Literal[
     "registration_confirmed", "registration_waitlisted", "seat_offer",
     "offer_accepted", "event_cancelled", "checked_in", "reconfirmation_reminder",
+    "event_updated",
 ]
 
 
