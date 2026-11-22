@@ -14,7 +14,10 @@ export type OrganizerDashboard = {
   event_count: number; draft_events: number; published_events: number; cancelled_events: number;
   confirmed_registrations: number; waitlisted_registrations: number; checked_in: number;
 };
-export type ParticipationSummary = { reconfirmation_unanswered: number; confirmed: number; waitlisted: number; checked_in: number; event_id: number };
+export type ParticipationSummary = { reconfirmation_unanswered: number; confirmed: number; waitlisted: number; checked_in: number; event_id: number;
+  cancelled: number; pending_offers: number; reconfirmed_attending: number;
+  reconfirmed_not_attending: number; reconfirmed_unsure: number;
+};
 export type InterestQuestion = { id: number; prompt: string; options: string[] };
 export type EventPayload = {
   title: string; capacity: number; waitlist_enabled: boolean;

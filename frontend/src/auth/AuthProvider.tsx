@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import * as SecureStore from 'expo-secure-store';
-import { ApiError, getProfile, login, register as registerAccount } from '../api/client';
+import { ApiError, getProfile, login, register as registerAccount, request } from '../api/client';
 import { newStoredSession, parseStoredSession, type Profile, type Role, type StoredSession } from '../lib/contracts';
 
 const STORAGE_KEY = 'localloop.session.v1';
@@ -19,6 +19,7 @@ type AuthContextValue = {
   signIn(email: string, password: string): Promise<void>;
   signUp(fullName: string, email: string, password: string, role: Role): Promise<void>;
   signOut(): Promise<void>;
+  updateFullName(name: string): Promise<void>;
   retry(): Promise<void>;
 };
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -74,8 +75,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setState({ kind: 'signedOut' });
   }, []);
 
-  const value = useMemo(() => ({ state, signIn, signUp, signOut, retry: restore }),
-    [state, signIn, signUp, signOut, restore]);
+  const updateFullName = useCallback(async (name: string) => {
+    if (state.kind !== 'signedIn') throw new Error('Please sign in again.');
+    const profile = await request<Profile>('/api/users/me', {
+      method: 'PATCH', token: state.stored.token, body: { full_name: name.trim() },
+    });
+    setState(current => current.kind === 'signedIn' ? { ...current, profile } : current);
+  }, [state]);
+  const value = useMemo(() => ({ state, signIn, signUp, signOut, updateFullName, retry: restore }),
+    [state, signIn, signUp, signOut, updateFullName, restore]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
