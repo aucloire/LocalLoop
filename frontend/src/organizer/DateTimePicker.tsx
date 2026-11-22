@@ -2,9 +2,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import type { ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../theme';
 import { calendarDays, canSelectDay, displayDay, jakartaDay, selectableMonthRange } from '../participant/filterDates';
+import { ActionButton } from './Components';
+import { hourOptions, selectableMinutes } from './timeOptions';
 
 type PickerProps = {
   label: string; value: string; mode: 'date' | 'time'; placeholder: string;
@@ -15,6 +18,10 @@ export function DateTimePicker({ label, value, mode, placeholder, onChange, mini
   const [open, setOpen] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState(() => monthOf(jakartaDay()));
   const [today, setToday] = useState(() => jakartaDay());
+  const [selectedHour, setSelectedHour] = useState('09');
+  const [selectedMinute, setSelectedMinute] = useState('00');
+  const hourScroll = useRef<ScrollViewInstance>(null);
+  const minuteScroll = useRef<ScrollViewInstance>(null);
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [mounted, setMounted] = useState(false);
@@ -27,7 +34,17 @@ export function DateTimePicker({ label, value, mode, placeholder, onChange, mini
     animation.start(({ finished }) => { if (finished && !open) setMounted(false); });
     return () => animation.stop();
   }, [open, slide]);
-  const start = () => { const current = jakartaDay(); setToday(current); setSelectedMonth(monthOf(mode === 'date' && value && value >= current ? value : current)); setOpen(true); };
+  const start = () => {
+    const current = jakartaDay();
+    setToday(current);
+    setSelectedMonth(monthOf(mode === 'date' && value && value >= current ? value : current));
+    if (mode === 'time') {
+      const initial = /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : '09:00';
+      setSelectedHour(initial.slice(0, 2));
+      setSelectedMinute(initial.slice(3, 5));
+    }
+    setOpen(true);
+  };
   const close = () => setOpen(false);
   const pick = (next: string) => { onChange(next); close(); };
   const move = (offset: number) => {
@@ -39,7 +56,7 @@ export function DateTimePicker({ label, value, mode, placeholder, onChange, mini
   const priorDisabled = !selectableMonthRange(prior.getUTCFullYear(), prior.getUTCMonth(), min);
   const monthTitle = new Intl.DateTimeFormat('en-GB', { year: 'numeric', month: 'long', timeZone: 'UTC' })
     .format(new Date(Date.UTC(selectedMonth.year, selectedMonth.month, 1)));
-  const times = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`);
+  const minutes = selectableMinutes(`${selectedHour}:${selectedMinute}`);
   return <>
     <View style={styles.group}><Text style={styles.label}>{label}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value || placeholder}`} onPress={start}
@@ -72,12 +89,36 @@ export function DateTimePicker({ label, value, mode, placeholder, onChange, mini
                 </Pressable>;
               })}
             </View>
-          </> : <ScrollView contentContainerStyle={styles.timeList} keyboardShouldPersistTaps="always">
-            {times.map(time => <Pressable key={time} accessibilityRole="button" accessibilityState={{ selected: time === value }}
-              onPress={() => pick(time)} style={[styles.timeRow, time === value && styles.timeSelected]}>
-              <Text style={styles.timeText}>{time}</Text>{time === value ? <Ionicons name="checkmark-circle" size={20} color={theme.blue}/> : null}
-            </Pressable>)}
-          </ScrollView>}
+          </> : <View style={styles.timePicker}>
+            <Text style={styles.timeHelp}>Times are in WIB (UTC+7). Select an hour and minute.</Text>
+            <View style={styles.timeColumns}>
+              <View style={styles.timeColumn}>
+                <Text style={styles.timeLabel}>Hour</Text>
+                <ScrollView ref={hourScroll} style={styles.timeList} nestedScrollEnabled
+                  contentContainerStyle={styles.timeListContent} keyboardShouldPersistTaps="always"
+                  onContentSizeChange={() => hourScroll.current?.scrollTo({ y: Math.max(0, (Number(selectedHour) - 2) * 48), animated: false })}>
+                  {hourOptions.map(hour => <Pressable key={hour} accessibilityRole="button"
+                    accessibilityState={{ selected: selectedHour === hour }} onPress={() => setSelectedHour(hour)}
+                    style={[styles.timeRow, selectedHour === hour && styles.timeSelected]}>
+                    <Text style={styles.timeText}>{hour}</Text>
+                  </Pressable>)}
+                </ScrollView>
+              </View>
+              <View style={styles.timeColumn}>
+                <Text style={styles.timeLabel}>Minute</Text>
+                <ScrollView ref={minuteScroll} style={styles.timeList} nestedScrollEnabled
+                  contentContainerStyle={styles.timeListContent} keyboardShouldPersistTaps="always"
+                  onContentSizeChange={() => minuteScroll.current?.scrollTo({ y: Math.max(0, (minutes.indexOf(selectedMinute) - 2) * 48), animated: false })}>
+                  {minutes.map(minute => <Pressable key={minute} accessibilityRole="button"
+                    accessibilityState={{ selected: selectedMinute === minute }} onPress={() => setSelectedMinute(minute)}
+                    style={[styles.timeRow, selectedMinute === minute && styles.timeSelected]}>
+                    <Text style={styles.timeText}>{minute}</Text>
+                  </Pressable>)}
+                </ScrollView>
+              </View>
+            </View>
+            <ActionButton label="Confirm time" onPress={() => pick(`${selectedHour}:${selectedMinute}`)} />
+          </View>}
         </Animated.View>
       </View>
     </Modal>
@@ -101,7 +142,11 @@ const styles = StyleSheet.create({
   day: { width: '14.2857%', height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 21 },
   dayText: { fontSize: 13, color: theme.ink, fontFamily: theme.fontRegular }, muted: { color: '#B7C5CD' },
   selected: { backgroundColor: theme.blue }, selectedText: { color: '#FFFFFF', fontFamily: theme.fontBold },
-  timeList: { gap: 5, paddingBottom: 16 }, timeRow: { height: 44, borderWidth: 1, borderColor: theme.border, borderRadius: 14,
-    backgroundColor: theme.surface, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  timePicker: { gap: 14 }, timeHelp: { fontFamily: theme.fontRegular, color: theme.muted, fontSize: 12 },
+  timeColumns: { flexDirection: 'row', gap: 12 }, timeColumn: { flex: 1, gap: 8, minWidth: 0 },
+  timeLabel: { fontFamily: theme.fontBold, color: theme.ink, fontSize: 13 },
+  timeList: { maxHeight: 232 }, timeListContent: { paddingBottom: 8 },
+  timeRow: { height: 44, marginBottom: 4, borderWidth: 1, borderColor: theme.border, borderRadius: 14,
+    backgroundColor: theme.surface, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   timeSelected: { backgroundColor: theme.paleBlue }, timeText: { color: theme.blue, fontFamily: theme.fontBold, fontSize: 14 },
 });
