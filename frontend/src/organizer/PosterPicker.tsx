@@ -30,7 +30,7 @@ export function PosterPicker({ uri, posterFile, eventId, token, crop, onPick, on
         <EventPosterImage uri={uri} file={posterFile} eventId={eventId ?? undefined}
           token={!uri ? token : undefined} crop={crop} onCrop={onCrop}/>
       </View>
-      <Text style={styles.help}>Explore card preview · Zoom in, then drag to reposition.</Text>
+      <Text style={styles.help}>Explore card preview · Drag to move the crop, even at 1× zoom.</Text>
       <View style={styles.zoom}>
         <Text style={styles.zoomLabel}>Zoom: {crop.zoom.toFixed(1)}×</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Zoom out" disabled={crop.zoom <= 1}
