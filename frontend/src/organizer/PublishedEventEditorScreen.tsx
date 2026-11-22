@@ -4,6 +4,9 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useAuth } from '../auth/AuthProvider';
 import { BrandHeader, FormField } from '../ui/Elements';
 import { CategoryPicker } from './CategoryPicker';
+import { PosterPicker } from './PosterPicker';
+import { defaultPosterCrop, type PosterCrop } from './posterApi';
+import { uploadEventPoster, removeEventPoster, updatePosterFraming } from './api';
 import { DateTimePicker } from './DateTimePicker';
 import { ActionButton, ErrorNotice, InfoCard, LabeledField, Loading, OrganizerShell, organizerStyles } from './Components';
 import { emptyForm, formFromEvent, getOrganizerEvent, organizerError,
@@ -19,6 +22,11 @@ export function PublishedEventEditorScreen({ id }: { id: number }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [posterUri, setPosterUri] = useState<string | null>(null);
+  const [posterFile, setPosterFile] = useState<string | null>(null);
+  const [posterCrop, setPosterCrop] = useState<PosterCrop>(defaultPosterCrop);
+  const [posterRemoved, setPosterRemoved] = useState(false);
+  const [posterDirty, setPosterDirty] = useState(false);
   const update = <K extends keyof EventForm>(key: K, value: EventForm[K]) => {
     setForm(current => ({ ...current, [key]: value }));
     setError(null);
@@ -35,6 +43,9 @@ export function PublishedEventEditorScreen({ id }: { id: number }) {
       }
       setEvent(result);
       setForm(formFromEvent(result));
+      setPosterFile(result.poster_file); setPosterUri(null); setPosterRemoved(false);
+      setPosterCrop({ focus_x: result.poster_focus_x, focus_y: result.poster_focus_y, zoom: result.poster_zoom });
+      setPosterDirty(false);
     } catch (failure) { setError(organizerError(failure)); }
     finally { setLoading(false); }
   }, [id, token]);
@@ -57,6 +68,11 @@ export function PublishedEventEditorScreen({ id }: { id: number }) {
     const perform = async () => {
       setSaving(true); setError(null);
       try {
+        if (posterRemoved) await removeEventPoster(id, token);
+        else if (posterUri) {
+          await uploadEventPoster(id, posterUri, token);
+          await updatePosterFraming(id, posterCrop, token);
+        } else if (posterFile && posterDirty) await updatePosterFraming(id, posterCrop, token);
         await updatePublishedEvent(id, changes, token);
         router.replace({ pathname: '/organizer-event/[id]', params: { id: String(id) } });
       } catch (failure) { setError(organizerError(failure)); }
@@ -77,6 +93,10 @@ export function PublishedEventEditorScreen({ id }: { id: number }) {
       <FormField label="Event name" placeholder="Activity name" value={form.title} onChangeText={v => update('title', v)} maxLength={200}/>
       <CategoryPicker value={form.category} onChange={v => update('category', v)}/>
       <FormField label="Description" placeholder="Describe the activity" value={form.description} onChangeText={v => update('description', v)} maxLength={2000}/>
+      <PosterPicker uri={posterUri} posterFile={posterRemoved ? null : posterFile} eventId={id} token={token} crop={posterCrop}
+        onPick={uri => { setPosterUri(uri); setPosterRemoved(false); setPosterDirty(true); }}
+        onRemove={() => { setPosterUri(null); setPosterFile(null); setPosterRemoved(true); setPosterDirty(false); }}
+        onCrop={crop => { setPosterCrop(crop); setPosterDirty(true); }}/>
       <DateTimePicker label="Event date" mode="date" placeholder="Select a date" value={form.day} onChange={v => update('day', v)}/>
       <DateTimePicker label="Start time" mode="time" placeholder="Select a time" value={form.startTime} onChange={v => update('startTime', v)}/>
       <DateTimePicker label="End time" mode="time" placeholder="Select a time" value={form.endTime} onChange={v => update('endTime', v)}/>

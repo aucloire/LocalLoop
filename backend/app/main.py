@@ -15,6 +15,7 @@ from app.api.organizer import router as organizer_router
 from app.api.participation import router as participation_router
 from app.api.profile import router as profile_router
 from app.api.notifications import router as notifications_router
+from app.api.posters import router as posters_router
 from app.api.read_models import router as read_models_router
 from app.api.partners import (
     PartnerApiError, partner_api_error_handler, router as partner_router,
@@ -45,6 +46,7 @@ app.include_router(auth_router)
 app.include_router(participation_router)
 app.include_router(profile_router)
 app.include_router(notifications_router)
+app.include_router(posters_router)
 app.include_router(read_models_router)
 app.include_router(partner_router)
 app.add_exception_handler(AuthError, auth_error_handler)

@@ -12,6 +12,8 @@ dependencies = [
     "email-validator>=2.2,<3",
     "fastapi>=0.115,<1",
     "PyJWT>=2.10,<3",
+    "Pillow>=11,<13",
+    "python-multipart>=0.0.18,<1",
     "sqlalchemy>=2.0,<3",
     "uvicorn>=0.30,<1",
 ]

@@ -4,6 +4,7 @@ import { ApiError, request, userFacingError } from '../api/client';
 export type OrganizerEvent = {
   id: number; title: string; status: 'draft' | 'published' | 'cancelled'; capacity: number;
   waitlist_enabled: boolean; category: string | null; description: string | null;
+  poster_file: string | null; poster_focus_x: number; poster_focus_y: number; poster_zoom: number;
   registration_opens_at: string | null; registration_closes_at: string | null;
   event_format: 'in_person' | 'online' | null; starts_at: string | null; ends_at: string | null;
   location: string | null; latitude: number | null; longitude: number | null;
@@ -33,6 +34,7 @@ export const publishDraft = (id: number, token: string) => request(`/api/events/
 export type PublishedEventChanges = Partial<Pick<OrganizerEvent, 'title' | 'category' | 'description' | 'starts_at' | 'ends_at' | 'location'>>;
 export const updatePublishedEvent = (id: number, changes: PublishedEventChanges, token: string) =>
   request<{ changed: boolean; participants_notified: number }>(`/api/events/${id}/published`, { token, method: 'PATCH', body: changes });
+export { uploadEventPoster, removeEventPoster, updatePosterFraming } from './posterApi';
 export const addInterestQuestion = (id: number, prompt: string, options: string[], token: string) => request<InterestQuestion>(`/api/events/${id}/interest-questions`, { token, method: 'POST', body: { prompt, options } });
 
 /** An event with a known end time in the past is completed, not a new backend status. */

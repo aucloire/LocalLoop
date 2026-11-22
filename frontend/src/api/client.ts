@@ -13,7 +13,7 @@ export class ApiError extends Error {
   }
 }
 
-function baseUrl(): string {
+export function apiBaseUrl(): string {
   const value = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
   if (!value || !/^https?:\/\/[^/]+/i.test(value)) {
     throw new Error('Set EXPO_PUBLIC_API_URL in frontend/.env before starting Expo.');
@@ -30,7 +30,7 @@ export async function request<T>(path: string, options: {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 10000);
   try {
-    const response = await fetchImpl(`${baseUrl()}${path}`, {
+    const response = await fetchImpl(`${apiBaseUrl()}${path}`, {
       method: options.method ?? 'GET',
       headers: {
         'Accept': 'application/json',

@@ -8,7 +8,7 @@ from sqlalchemy import Connection, Engine, inspect
 
 from app.domain.models import AuthRateLimit, Base, InterestQuestion, InterestResponse, Notification
 
-CURRENT_SCHEMA_VERSION = 8
+CURRENT_SCHEMA_VERSION = 9
 AUDIENCE_TABLES = {"interest_questions", "interest_responses"}
 NOTIFICATION_TABLE = Notification.__tablename__
 RATE_LIMIT_TABLE = AuthRateLimit.__tablename__
@@ -29,6 +29,13 @@ EVENT_V7_ADDITIONS = {
     "latitude": "FLOAT CHECK (latitude IS NULL OR latitude BETWEEN -90 AND 90)",
     "longitude": "FLOAT CHECK (longitude IS NULL OR longitude BETWEEN -180 AND 180)",
     "venue_type": "VARCHAR(16) CHECK (venue_type IS NULL OR venue_type IN ('indoor', 'outdoor', 'mixed', 'unknown'))",
+}
+
+EVENT_V9_ADDITIONS = {
+    "poster_file": "VARCHAR(80)",
+    "poster_focus_x": "FLOAT NOT NULL DEFAULT 0.5 CHECK (poster_focus_x BETWEEN 0 AND 1)",
+    "poster_focus_y": "FLOAT NOT NULL DEFAULT 0.5 CHECK (poster_focus_y BETWEEN 0 AND 1)",
+    "poster_zoom": "FLOAT NOT NULL DEFAULT 1.0 CHECK (poster_zoom BETWEEN 1 AND 2)",
 }
 
 EVENT_V3_ADDITIONS = {
@@ -93,6 +100,8 @@ def _verify_schema(connection: Connection, *, version: int = CURRENT_SCHEMA_VERS
                 absent -= EVENT_V3_ADDITIONS.keys()
             if version < 7:
                 absent -= EVENT_V7_ADDITIONS.keys()
+            if version < 9:
+                absent -= EVENT_V9_ADDITIONS.keys()
         if name == "users" and version < 4:
             absent.discard("full_name")
         if absent:
@@ -128,7 +137,7 @@ def _upgrade_unversioned(connection: Connection, tables: set[str]) -> None:
 
     for name in tables & known_tables:
         expected = {column.name for column in Base.metadata.tables[name].columns}
-        allowed_missing = (set(LEGACY_EVENT_ADDITIONS) | set(EVENT_V3_ADDITIONS) | set(EVENT_V7_ADDITIONS)) if name == "events" else ({"full_name"} if name == "users" else set())
+        allowed_missing = (set(LEGACY_EVENT_ADDITIONS) | set(EVENT_V3_ADDITIONS) | set(EVENT_V7_ADDITIONS) | set(EVENT_V9_ADDITIONS)) if name == "events" else ({"full_name"} if name == "users" else set())
         missing = expected - _columns(connection, name) - allowed_missing
         if missing:
             raise UnsupportedSchema(
@@ -272,6 +281,14 @@ def migrate_database(engine: Engine) -> bool:
                     index.create(connection, checkfirst=True)
                 _verify_schema(connection, version=8)
                 connection.exec_driver_sql("INSERT INTO schema_migrations (version) VALUES (8)")
+
+            if 9 not in versions:
+                existing = _columns(connection, "events")
+                for column, definition in EVENT_V9_ADDITIONS.items():
+                    if column not in existing:
+                        connection.exec_driver_sql(f"ALTER TABLE events ADD COLUMN {column} {definition}")
+                _verify_schema(connection, version=9)
+                connection.exec_driver_sql("INSERT INTO schema_migrations (version) VALUES (9)")
             connection.commit()
             return True
         except Exception:

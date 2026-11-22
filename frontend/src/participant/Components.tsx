@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { theme } from '../theme';
+import { EventPosterImage } from '../ui/EventPosterImage';
 import { BrandHeader } from '../ui/Elements';
 import { formatEventDate, eventTime, type Event } from './api';
 import { useSavedEvents } from './SavedEvents';
@@ -59,10 +60,12 @@ export function SearchField(props: TextInputProps) {
       accessibilityLabel={props.placeholder || 'Search activities'} returnKeyType="search" />
   </View>;
 }
-export function Poster({ kind = 'blue', size = 'large' }: { kind?: 'blue' | 'pink' | 'yellow'; size?: 'large' | 'small' }) {
+export function Poster({ kind = 'blue', size = 'large', event }: { kind?: 'blue' | 'pink' | 'yellow'; size?: 'large' | 'small'; event?: Event }) {
   return <View style={[styles.poster, size === 'small' ? styles.posterSmall : styles.posterLarge,
     { backgroundColor: kind === 'pink' ? colors.palePink : kind === 'yellow' ? colors.yellow : colors.paleBlue }]}>
-    <View style={[styles.posterCircle, size === 'small' && styles.posterCircleSmall]} />
+    {event?.poster_file ? <EventPosterImage eventId={event.id} file={event.poster_file}
+      crop={{ focus_x: event.poster_focus_x ?? 0.5, focus_y: event.poster_focus_y ?? 0.5, zoom: event.poster_zoom ?? 1 }} />
+      : <View style={[styles.posterCircle, size === 'small' && styles.posterCircleSmall]} />}
   </View>;
 }
 export function posterKind(event: Event, index = 0): 'blue' | 'pink' | 'yellow' {
@@ -76,7 +79,7 @@ export function ActivityRow({ event, index = 0, onPress, secondary }: {
   event: Event; index?: number; onPress: () => void; secondary?: string;
 }) {
   return <Pressable style={styles.rowCard} onPress={onPress} accessibilityRole="button" accessibilityLabel={`View ${event.title}`}>
-    <Poster kind={posterKind(event, index)} size="small" />
+    <Poster kind={posterKind(event, index)} size="small" event={event} />
     <View style={styles.rowInfo}>
       <Text style={styles.rowTitle} numberOfLines={2}>{event.title}</Text>
       <Text style={styles.rowMeta} numberOfLines={1}>{secondary || `${formatEventDate(event.starts_at)} · ${event.location || 'Location TBA'}`}</Text>
@@ -89,7 +92,7 @@ export function ExploreCard({ event, index = 0, onPress }: { event: Event; index
   const saved = useSavedEvents();
   return <Pressable style={styles.exploreCard} onPress={onPress} accessibilityRole="button" accessibilityLabel={`View ${event.title}`}>
     <View>
-      <Poster kind={posterKind(event, index)} />
+      <Poster kind={posterKind(event, index)} event={event} />
       <Pressable onPress={eventPress => { eventPress.stopPropagation(); void saved.toggle(event.id).catch(() => {}); }}
         accessibilityRole="button" accessibilityLabel={saved.has(event.id) ? 'Unsave activity' : 'Save activity'}
         style={styles.heart} hitSlop={6}>

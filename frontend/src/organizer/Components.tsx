@@ -5,6 +5,7 @@ import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, Text
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { theme } from '../theme';
 import { BrandHeader } from '../ui/Elements';
+import { EventPosterImage } from '../ui/EventPosterImage';
 import { eventDisplayStatus, wibDate, wibTime, type OrganizerEvent } from './api';
 
 export type OrganizerTab = 'Dashboard' | 'Events' | 'Insights' | 'Profile';
@@ -75,7 +76,10 @@ export function EventCard({ event, onPress, compact = false }: { event: Organize
   const status = eventDisplayStatus(event);
   return <Pressable accessibilityRole="button" accessibilityLabel={`View ${event.title}`} onPress={onPress}
     style={({ pressed }) => [styles.eventCard, compact && styles.eventCompact, pressed && styles.pressed]}>
-    {compact ? <View style={styles.eventPoster}><View style={styles.eventCircle}/></View> : null}
+    {compact ? <View style={styles.eventPoster}>{event.poster_file && event.status === 'published'
+      ? <EventPosterImage eventId={event.id} file={event.poster_file}
+          crop={{ focus_x: event.poster_focus_x, focus_y: event.poster_focus_y, zoom: event.poster_zoom }}/>
+      : <View style={styles.eventCircle}/>}</View> : null}
     <View style={styles.eventText}>
       {compact ? null : <Text style={styles.eventStatus}>{status.toUpperCase()}</Text>}
       <Text style={styles.eventTitle} numberOfLines={2}>{event.title}</Text>
