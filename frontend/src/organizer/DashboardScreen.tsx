@@ -22,7 +22,8 @@ export function DashboardScreen() {
       const [stats, list] = await Promise.all([getOrganizerDashboard(token), getOrganizerEvents(token)]);
       setDashboard(stats); setEvents(list.items);
       const published = list.items.filter(x => x.status === 'published');
-      if (published.length) {
+      if (!published.length) setPending(0);
+      else {
         // No guessed reminder counts. Show only if every owned event summary loads.
         const answers = await Promise.allSettled(published.map(x => getParticipationSummary(x.id, token)));
         if (answers.every(x => x.status === 'fulfilled')) {
@@ -55,12 +56,16 @@ export function DashboardScreen() {
       </View>
     </View> : null}
     <LargeHeading>Needs attention</LargeHeading>
-    {loading ? null : pending === null ? <Text style={organizerStyles.helper}>Reconfirmation information is not available yet.</Text> :
+    {loading || error ? null : pending === null ? <Text style={organizerStyles.helper}>Reconfirmation information is not available yet.</Text> : pending > 0 ?
       <Pressable accessibilityRole="button" onPress={() => router.push('/organizer-events')}
         style={({ pressed }) => [styles.alert, pressed && styles.pressed]}>
-        <Text style={styles.alertTitle}>{pending ? 'Attendance responses' : 'All caught up'}</Text>
-        <Text style={styles.alertCaption}>{pending ? `${pending} confirmed attendees have not recorded an attendance response. Review your events.` : 'No pending attendee responses.'}</Text>
-      </Pressable>}
+        <Text style={styles.alertTitle}>Reconfirmation pending</Text>
+        <Text style={styles.alertCaption}>{pending} confirmed attendees have not recorded an attendance response. Review your events.</Text>
+      </Pressable> : <View style={styles.alert}>
+        <Text style={styles.alertTitle}>All caught up</Text>
+        <Text style={styles.alertCaption}>{events.some(event => event.status === 'published')
+          ? 'No pending attendee responses.' : 'No published events need attendance responses yet.'}</Text>
+      </View>}
     <LargeHeading>Your events</LargeHeading>
     {!loading && !error && !featured.length ? <EmptyMessage>You have no activities yet. Create your first event.</EmptyMessage> : null}
     {featured.map(event => <EventCard key={event.id} compact event={event}
