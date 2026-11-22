@@ -1,0 +1,64 @@
+/** Owner-scoped organizer endpoints. All event state comes from the LocalLoop API. */
+import { ApiError, request, userFacingError } from '../api/client';
+
+export type OrganizerEvent = {
+  id: number; title: string; status: 'draft' | 'published' | 'cancelled'; capacity: number;
+  waitlist_enabled: boolean; category: string | null; description: string | null;
+  registration_opens_at: string | null; registration_closes_at: string | null;
+  event_format: 'in_person' | 'online' | null; starts_at: string | null; ends_at: string | null;
+  location: string | null; latitude: number | null; longitude: number | null;
+  venue_type: 'indoor' | 'outdoor' | 'mixed' | 'unknown' | null;
+};
+export type OrganizerDashboard = {
+  event_count: number; draft_events: number; published_events: number; cancelled_events: number;
+  confirmed_registrations: number; waitlisted_registrations: number; checked_in: number;
+};
+export type ParticipationSummary = { reconfirmation_unanswered: number; confirmed: number; event_id: number };
+export type InterestQuestion = { id: number; prompt: string; options: string[] };
+export type EventPayload = {
+  title: string; capacity: number; waitlist_enabled: boolean;
+  category: string | null; description: string | null;
+  event_format: 'in_person' | 'online' | null;
+  starts_at: string | null; ends_at: string | null; location: string | null;
+  registration_closes_at: string | null;
+};
+export const getOrganizerEvents = (token: string) => request<{ items: OrganizerEvent[] }>('/api/organizer/events', { token });
+export const getOrganizerDashboard = (token: string) => request<OrganizerDashboard>('/api/organizer/dashboard', { token });
+export const getOrganizerEvent = (id: number, token: string) => request<OrganizerEvent>(`/api/organizer/events/${id}`, { token });
+export const getParticipationSummary = (id: number, token: string) => request<ParticipationSummary>(`/api/events/${id}/participation-summary`, { token });
+export const getInterestQuestions = (id: number, token: string) => request<{ items: InterestQuestion[] }>(`/api/organizer/events/${id}/interest-questions`, { token });
+export const createDraft = (payload: EventPayload, token: string) => request<{ id: number; status: 'draft' }>('/api/events', { token, method: 'POST', body: payload });
+export const updateDraft = (id: number, payload: EventPayload, token: string) => request(`/api/events/${id}`, { token, method: 'PATCH', body: payload });
+export const publishDraft = (id: number, token: string) => request(`/api/events/${id}/publish`, { token, method: 'POST' });
+export const addInterestQuestion = (id: number, prompt: string, options: string[], token: string) => request<InterestQuestion>(`/api/events/${id}/interest-questions`, { token, method: 'POST', body: { prompt, options } });
+
+/** An event with a known end time in the past is completed, not a new backend status. */
+export function eventDisplayStatus(event: OrganizerEvent, now = new Date()): 'Draft' | 'Published' | 'Completed' | 'Cancelled' {
+  if (event.status === 'draft') return 'Draft';
+  if (event.status === 'cancelled') return 'Cancelled';
+  if (event.ends_at && new Date(event.ends_at).getTime() < now.getTime()) return 'Completed';
+  return 'Published';
+}
+export function wibDate(value: string | null): string {
+  if (!value) return 'Not scheduled yet';
+  return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value));
+}
+export function wibTime(value: string | null): string {
+  if (!value) return 'Time TBA';
+  return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(value)) + ' WIB';
+}
+/** Avoid locale-dependent YYYY-MM-DD formatting: Intl.formatToParts is stable. */
+
+export { emptyForm, formFromEvent, validateForm, toEventPayload, toWibIso } from './eventForm';
+export type { EventForm } from './eventForm';
+
+/** Account-specific auth copy is misleading for organizer event conflicts. */
+export function organizerError(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 409) return error.message || 'This activity cannot be changed in its current state.';
+    if (error.status === 422) return 'Please review the event details and try again.';
+    if (error.status === 403) return 'Only the owning organizer may change this activity.';
+    if (error.status === 404) return 'This activity is no longer available.';
+  }
+  return userFacingError(error);
+}

@@ -35,6 +35,12 @@ function GuardedStack() {
       </Stack.Protected>
       <Stack.Protected guard={state.kind === 'signedIn' && state.profile.role === 'organizer'}>
         <Stack.Screen name="organizer-home" />
+        <Stack.Screen name="organizer-events" />
+        <Stack.Screen name="organizer-insights" />
+        <Stack.Screen name="organizer-profile" />
+        <Stack.Screen name="organizer-event/new" />
+        <Stack.Screen name="organizer-event/[id]" />
+        <Stack.Screen name="organizer-event/edit/[id]" />
       </Stack.Protected>
     </Stack>
   </SavedEventsProvider>;
