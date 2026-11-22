@@ -42,11 +42,19 @@ test('primary button uses Figma disabled fill and muted text, with action disabl
   assert.match(screen, /accessibilityState=\{\{ disabled: busy \|\| disabled, busy \}\}/);
 });
 
-test('closed registration is visible as a disabled button; cancel is disabled while pending', () => {
+test('closed registration stays disabled; cancellation uses a guarded confirmation screen', () => {
   const detail = source('src/participant/EventDetailScreen.tsx');
   assert.match(detail, /disabled=\{!canJoin\}/);
   assert.match(detail, /joinDisabled: \{ backgroundColor: '#C6D3DB'/);
+
   const participation = source('src/participant/ParticipationScreen.tsx');
-  assert.match(participation, /disabled=\{changing\}/);
-  assert.match(participation, /accessibilityState=\{\{ disabled: changing, busy: changing \}\}/);
+  assert.ok(participation.includes("pathname: '/cancel-registration/[id]'"));
+  assert.doesNotMatch(participation, /await cancelRegistration\(/);
+
+  const confirmation = source('src/participant/CancelRegistrationScreen.tsx');
+  assert.ok(confirmation.includes("disabled={busy || registration.status === 'cancelled'}"));
+  assert.ok(confirmation.includes("if (!registration || registration.status === 'cancelled' || busy) return;"));
+  assert.ok(confirmation.includes('await cancelRegistration(registration.event_id, token)'));
+  assert.ok(confirmation.includes('Keep registration'));
+  assert.ok(source('app/_layout.tsx').includes('name="cancel-registration/[id]"'));
 });
