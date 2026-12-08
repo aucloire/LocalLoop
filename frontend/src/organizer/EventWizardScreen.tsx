@@ -8,6 +8,8 @@ import { theme } from '../theme';
 import { ActionButton, ErrorNotice, InfoCard, LabeledField, Loading, OrganizerShell, organizerStyles } from './Components';
 import { BrandHeader, FormField } from '../ui/Elements';
 import { DateTimePicker } from './DateTimePicker';
+import { VenuePlanning } from './VenuePlanning';
+import { updateFormField } from './eventForm';
 import { CategoryPicker } from './CategoryPicker';
 import { PosterPicker } from './PosterPicker';
 import { defaultPosterCrop, type PosterCrop } from './posterApi';
@@ -39,7 +41,7 @@ export function EventWizardScreen({ eventId }: { eventId?: number }) {
   const [posterCrop, setPosterCrop] = useState<PosterCrop>(defaultPosterCrop);
   const [posterDirty, setPosterDirty] = useState(false);
   const update = <K extends keyof EventForm>(key: K, value: EventForm[K]) => {
-    setForm(current => ({ ...current, [key]: value })); setHasChanges(true); setError(null);
+    setForm(current => updateFormField(current, key, value)); setHasChanges(true); setError(null);
   };
   const load = useCallback(async () => {
     if (!eventId || !token) return;
@@ -163,6 +165,8 @@ export function EventWizardScreen({ eventId }: { eventId?: number }) {
         <LabeledField label={form.format === 'online' ? 'Meeting link' : 'Location / Venue'}
           placeholder={form.format === 'online' ? 'Optional meeting link' : 'Enter location or venue'}
           value={form.location} onChangeText={v => update('location', v)} maxLength={240}/>
+        {form.format === 'in_person' ? <VenuePlanning form={form} token={token} disabled={busy}
+          onChange={value => { setForm(value); setHasChanges(true); setError(null); }}/> : null}
         <InfoCard title="Scheduling reminder" tint="yellow">All times use WIB (UTC+7). Events must start in the future and end on the same day.</InfoCard>
       </> : null}
       {step === 3 ? <>

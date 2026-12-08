@@ -26,11 +26,12 @@ export async function request<T>(path: string, options: {
   body?: unknown;
   token?: string;
   timeoutMs?: number;
+  baseUrl?: string;
 } = {}, fetchImpl: typeof fetch = fetch): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? 10000);
   try {
-    const response = await fetchImpl(`${apiBaseUrl()}${path}`, {
+    const response = await fetchImpl(`${options.baseUrl ?? apiBaseUrl()}${path}`, {
       method: options.method ?? 'GET',
       headers: {
         'Accept': 'application/json',

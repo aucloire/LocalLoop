@@ -8,6 +8,8 @@ import { PosterPicker } from './PosterPicker';
 import { defaultPosterCrop, type PosterCrop } from './posterApi';
 import { uploadEventPoster, removeEventPoster, updatePosterFraming } from './api';
 import { DateTimePicker } from './DateTimePicker';
+import { VenuePlanning } from './VenuePlanning';
+import { updateFormField, venuePayload } from './eventForm';
 import { ActionButton, ErrorNotice, InfoCard, LabeledField, Loading, OrganizerShell, organizerStyles } from './Components';
 import { emptyForm, formFromEvent, getOrganizerEvent, organizerError,
   toWibIso, updatePublishedEvent, validateForm, type EventForm, type OrganizerEvent } from './api';
@@ -28,7 +30,7 @@ export function PublishedEventEditorScreen({ id }: { id: number }) {
   const [posterRemoved, setPosterRemoved] = useState(false);
   const [posterDirty, setPosterDirty] = useState(false);
   const update = <K extends keyof EventForm>(key: K, value: EventForm[K]) => {
-    setForm(current => ({ ...current, [key]: value }));
+    setForm(current => updateFormField(current, key, value));
     setError(null);
   };
   const load = useCallback(async () => {
@@ -60,11 +62,13 @@ export function PublishedEventEditorScreen({ id }: { id: number }) {
     const changes = {
       title: form.title.trim(), category: form.category.trim() || null,
       description: form.description.trim() || null,
-      starts_at: starts, ends_at: ends, location: form.location.trim() || null,
+      starts_at: starts, ends_at: ends, ...venuePayload(form),
     };
     const logisticsChanged = new Date(starts).getTime() !== new Date(event.starts_at!).getTime()
       || new Date(ends).getTime() !== new Date(event.ends_at!).getTime()
-      || changes.location !== event.location;
+      || changes.location !== event.location || changes.latitude !== (event.latitude ?? null)
+      || changes.longitude !== (event.longitude ?? null) || changes.venue_type !== (event.venue_type ?? null)
+      || changes.courtslot_facility_id !== (event.courtslot_facility_id ?? null);
     const perform = async () => {
       setSaving(true); setError(null);
       try {
@@ -102,6 +106,8 @@ export function PublishedEventEditorScreen({ id }: { id: number }) {
       <DateTimePicker label="End time" mode="time" placeholder="Select a time" value={form.endTime} onChange={v => update('endTime', v)}/>
       <LabeledField label={form.format === 'online' ? 'Meeting link' : 'Location / Venue'}
         placeholder="Enter a venue or meeting link" value={form.location} onChangeText={v => update('location', v)} maxLength={240}/>
+      {form.format === 'in_person' ? <VenuePlanning form={form} token={token} disabled={saving}
+        onChange={value => { setForm(value); setError(null); }}/> : null}
       <Text style={organizerStyles.helper}>Capacity, waitlist and registration settings cannot be changed after publishing.</Text>
       <ErrorNotice message={error}/>
       <ActionButton label="Save changes" onPress={save} busy={saving} />

@@ -9,6 +9,7 @@ export type OrganizerEvent = {
   event_format: 'in_person' | 'online' | null; starts_at: string | null; ends_at: string | null;
   location: string | null; latitude: number | null; longitude: number | null;
   venue_type: 'indoor' | 'outdoor' | 'mixed' | 'unknown' | null;
+  courtslot_facility_id?: string | null;
 };
 export type OrganizerDashboard = {
   event_count: number; draft_events: number; published_events: number; cancelled_events: number;
@@ -24,7 +25,8 @@ export type EventPayload = {
   category: string | null; description: string | null;
   event_format: 'in_person' | 'online' | null;
   starts_at: string | null; ends_at: string | null; location: string | null;
-  registration_closes_at: string | null;
+  latitude: number | null; longitude: number | null; venue_type: OrganizerEvent['venue_type'];
+  courtslot_facility_id: string | null; registration_closes_at: string | null;
 };
 export const getOrganizerEvents = (token: string) => request<{ items: OrganizerEvent[] }>('/api/organizer/events', { token });
 export const getOrganizerDashboard = (token: string) => request<OrganizerDashboard>('/api/organizer/dashboard', { token });
@@ -46,7 +48,7 @@ export const getInterestQuestions = (id: number, token: string) => request<{ ite
 export const createDraft = (payload: EventPayload, token: string) => request<{ id: number; status: 'draft' }>('/api/events', { token, method: 'POST', body: payload });
 export const updateDraft = (id: number, payload: EventPayload, token: string) => request(`/api/events/${id}`, { token, method: 'PATCH', body: payload });
 export const publishDraft = (id: number, token: string) => request(`/api/events/${id}/publish`, { token, method: 'POST' });
-export type PublishedEventChanges = Partial<Pick<OrganizerEvent, 'title' | 'category' | 'description' | 'starts_at' | 'ends_at' | 'location'>>;
+export type PublishedEventChanges = Partial<Pick<OrganizerEvent, 'title' | 'category' | 'description' | 'starts_at' | 'ends_at' | 'location' | 'latitude' | 'longitude' | 'venue_type' | 'courtslot_facility_id'>>;
 export const updatePublishedEvent = (id: number, changes: PublishedEventChanges, token: string) =>
   request<{ changed: boolean; participants_notified: number }>(`/api/events/${id}/published`, { token, method: 'PATCH', body: changes });
 export { uploadEventPoster, removeEventPoster, updatePosterFraming } from './posterApi';
