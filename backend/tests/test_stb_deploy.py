@@ -64,6 +64,19 @@ elif command == 'docker':
         print(os.environ['STORAGE'] + '/docker')
     elif args[0] == 'inspect':
         print('localloop_sqlite-data')
+    elif args[0] == 'image' and args[1] == 'inspect':
+        if os.environ.get('MISSING_IMAGE') == '1':
+            sys.exit(1)
+    elif args[0] == 'compose' and '--help' in args:
+        if 'run' in args:
+            print('  --rm   --no-deps   -T, --no-TTY   --entrypoint string')
+        elif 'up' in args:
+            print('  --no-build   --pull string   --wait')
+            if os.environ.get('MISSING_WAIT_TIMEOUT') != '1':
+                print('  --wait-timeout int')
+    elif args[0] == 'compose' and 'run' in args and '--pull' in args:
+        print('unknown flag: --pull', file=sys.stderr)
+        sys.exit(16)
     elif args[0] == 'run':
         sys.stdout.buffer.write(pathlib.Path(os.environ['SNAPSHOT']).read_bytes())
     elif args[0] == 'compose' and 'app.cli.migrate' in args and '--check' not in args:
@@ -100,6 +113,9 @@ def test_release_backup_migration_and_noop(deployment):
     snapshot = next(i for i, c in enumerate(commands) if c[0] == 'run')
     migrate = next(i for i, c in enumerate(commands) if 'app.cli.migrate' in c)
     assert pause < snapshot < migrate
+    inspections = [i for i, c in enumerate(commands) if c[:2] == ['image', 'inspect']]
+    assert len(inspections) == 3 and max(inspections) < pause
+    assert all('--pull' not in c for c in commands if c[0] == 'compose' and 'run' in c)
     assert any('--entrypoint' in c and 'nginx' in c and '-t' in c for c in commands)
     assert run().returncode == 0
     assert calls() == commands
@@ -120,7 +136,7 @@ def test_failed_first_migration_preserves_backup_and_requires_review(deployment)
     assert not (state / 'current').exists()
     assert list((state / 'backups').glob('*.sqlite3'))
     commands = calls()
-    assert not any('up' in c for c in commands)
+    assert not any('up' in c and '--help' not in c for c in commands)
     assert run().returncode == 0
     assert calls() == commands
 
@@ -129,7 +145,10 @@ def test_failed_update_restarts_only_compatible_previous_release(deployment):
     state, run, calls = deployment
     previous = state / 'releases' / PREVIOUS
     previous.mkdir(parents=True)
-    (previous / 'images.env').write_text('')
+    (previous / 'images.env').write_text(''.join(
+        f'LOCALLOOP_{name.upper()}_IMAGE=ghcr.io/aucloire/localloop-{name}@sha256:{"b" * 64}\n'
+        for name in ('core', 'integration', 'gateway')
+    ))
     (state / 'current').write_text(PREVIOUS)
     assert run(FAIL_MIGRATION='1').returncode != 0
     assert (state / 'current').read_text() == PREVIOUS
@@ -138,3 +157,12 @@ def test_failed_update_restarts_only_compatible_previous_release(deployment):
     check = next(i for i, c in enumerate(commands) if '--check' in c and str(previous / 'images.env') in c)
     restart = next(i for i, c in enumerate(commands) if 'up' in c and str(previous / 'images.env') in c)
     assert check < restart
+
+
+@pytest.mark.parametrize('failure', ['MISSING_WAIT_TIMEOUT', 'MISSING_IMAGE'])
+def test_preflight_failure_does_not_pause_production(deployment, failure):
+    state, run, calls = deployment
+    assert run(**{failure: '1'}).returncode != 0
+    assert not any('stop' in c for c in calls())
+    assert not (state / 'maintenance').exists()
+    assert not list((state / 'backups').glob('*.sqlite3'))

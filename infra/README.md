@@ -86,11 +86,14 @@ The initial deployment is a maintenance operation: the gateway, integration
 and Core are stopped before the verified SQLite backup and migration. Existing
 containers must use the expected named volume. Never remove the volume or run
 `docker compose down -v` on the STB. The script checks free space, available RAM,
-architecture and mount, pulls images before pausing traffic, and checks both
+architecture and mount, validates the required Compose command options, pulls
+and verifies the immutable images before pausing traffic, and checks both
 local endpoints after startup. A lock prevents overlapping deployments. A failed
 or interrupted deployment is recorded on external storage. A previously active
 release is restarted only if its Core accepts the current schema; the script
-never automatically restores a database snapshot.
+never automatically restores a database snapshot. The updater avoids the
+`docker compose run --pull` option, which is absent on older Compose versions;
+the one-off containers use already downloaded immutable images.
 
 Verify the local and public endpoints before enabling periodic updates:
 
