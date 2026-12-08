@@ -65,10 +65,43 @@ def _validate_fields(fields: dict[str, object]) -> dict[str, object]:
                 raise ValueError(f"{name} must be finite and between {minimum} and {maximum}")
     if "venue_type" in normalized and normalized["venue_type"] not in (None, "indoor", "outdoor", "mixed", "unknown"):
         raise ValueError("Unsupported venue_type")
+    facility_id = normalized.get("courtslot_facility_id")
+    if facility_id is not None:
+        if not isinstance(facility_id, str) or not facility_id.strip() or len(facility_id.strip()) > 128:
+            raise ValueError("courtslot_facility_id must be 1-128 nonblank characters")
+        normalized["courtslot_facility_id"] = facility_id.strip()
     for name in ("starts_at", "ends_at", "registration_opens_at", "registration_closes_at"):
         if name in normalized:
             normalized[name] = _utc_naive(normalized[name])
     return normalized
+
+
+def _normalize_venue(fields: dict[str, object], event: Event | None = None) -> None:
+    def current(name: str) -> object:
+        return getattr(event, name) if event is not None else None
+
+    def next_value(name: str) -> object:
+        return fields.get(name, current(name))
+
+    if event is not None:
+        location_changed = next_value("location") != event.location
+        facility_changed = ("courtslot_facility_id" in fields and
+                            fields["courtslot_facility_id"] is not None and
+                            fields["courtslot_facility_id"] != event.courtslot_facility_id)
+        if location_changed or facility_changed:
+            for name in ("latitude", "longitude", "venue_type"):
+                fields.setdefault(name, None)
+        if location_changed or any(next_value(name) != current(name) for name in ("latitude", "longitude")):
+            fields.setdefault("courtslot_facility_id", None)
+        if next_value("event_format") == EventFormat.ONLINE.value and event.event_format != EventFormat.ONLINE.value:
+            for name in ("latitude", "longitude", "venue_type", "courtslot_facility_id"):
+                fields.setdefault(name, None)
+    if (next_value("latitude") is None) != (next_value("longitude") is None):
+        raise ValueError("latitude and longitude must both be provided or both omitted")
+    if next_value("courtslot_facility_id") is not None and (
+        next_value("event_format") != EventFormat.IN_PERSON.value or not next_value("location")
+    ):
+        raise ValueError("A CourtSlot facility requires an in-person event with a location")
 
 
 def _validate_publishable(event: Event) -> None:
@@ -102,7 +135,7 @@ def create_event_draft(
     description: str | None = None, registration_opens_at: datetime | None = None,
     registration_closes_at: datetime | None = None,
     latitude: float | None = None, longitude: float | None = None,
-    venue_type: str | None = None,
+    venue_type: str | None = None, courtslot_facility_id: str | None = None,
 ) -> int:
     if not organizer_id.strip():
         raise ValueError("organizer_id cannot be empty")
@@ -113,9 +146,9 @@ def create_event_draft(
         registration_opens_at=registration_opens_at,
         registration_closes_at=registration_closes_at,
         latitude=latitude, longitude=longitude, venue_type=venue_type,
+        courtslot_facility_id=courtslot_facility_id,
     ))
-    if (fields["latitude"] is None) != (fields["longitude"] is None):
-        raise ValueError("latitude and longitude must both be provided or both omitted")
+    _normalize_venue(fields)
     with sessions.begin() as session:
         event = Event(organizer_id=organizer_id.strip(), **fields, status=EventStatus.DRAFT.value)
         session.add(event)
@@ -132,7 +165,7 @@ def update_event_draft(
     allowed = {
         "title", "category", "description", "capacity", "waitlist_enabled",
         "event_format", "starts_at", "ends_at", "location", "registration_opens_at",
-        "registration_closes_at", "latitude", "longitude", "venue_type",
+        "registration_closes_at", "latitude", "longitude", "venue_type", "courtslot_facility_id",
     }
     if not changes.keys() <= allowed:
         raise ValueError("Unknown event field")
@@ -146,10 +179,7 @@ def update_event_draft(
             raise EventForbidden("Only the event organizer can update this event")
         if event.status != EventStatus.DRAFT.value:
             raise EventNotEditable("Only draft events can be edited")
-        next_lat = fields.get("latitude", event.latitude)
-        next_lon = fields.get("longitude", event.longitude)
-        if (next_lat is None) != (next_lon is None):
-            raise ValueError("latitude and longitude must both be provided or both omitted")
+        _normalize_venue(fields, event)
         for name, value in fields.items():
             setattr(event, name, value)
 
@@ -160,7 +190,8 @@ def update_published_event(
     """Correct an upcoming published event; notify registrants of logistics changes."""
     from uuid import uuid4
 
-    allowed = {"title", "category", "description", "starts_at", "ends_at", "location"}
+    logistics = {"starts_at", "ends_at", "location", "latitude", "longitude", "venue_type", "courtslot_facility_id"}
+    allowed = {"title", "category", "description"} | logistics
     if not changes.keys() <= allowed:
         raise ValueError("Only public event details and logistics may be edited")
     fields = _validate_fields(changes)
@@ -176,6 +207,7 @@ def update_published_event(
         now = datetime.now(UTC).replace(tzinfo=None)
         if event.starts_at is None or event.starts_at <= now:
             raise EventNotEditable("Events cannot be edited after they start")
+        _normalize_venue(fields, event)
         changed = {key: value for key, value in fields.items() if getattr(event, key) != value}
         if not changed:
             return False, 0
@@ -190,7 +222,7 @@ def update_published_event(
             raise ValueError("In-person events require a location")
         for key, value in changed.items():
             setattr(event, key, value)
-        if not ({"starts_at", "ends_at", "location"} & changed.keys()):
+        if not (logistics & changed.keys()):
             return True, 0
         active = session.scalars(select(Registration).where(
             Registration.event_id == event_id,

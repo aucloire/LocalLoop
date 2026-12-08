@@ -103,6 +103,7 @@ class OrganizerEvent(BaseModel):
     latitude: float | None
     longitude: float | None
     venue_type: Literal["indoor", "outdoor", "mixed", "unknown"] | None
+    courtslot_facility_id: str | None = None
 
     @field_validator("starts_at", "ends_at", "registration_opens_at", "registration_closes_at")
     @classmethod

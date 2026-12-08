@@ -112,7 +112,7 @@ def test_schema_v6_to_v7_preserves_existing_event_records(tmp_path: Path):
         with engine.connect() as conn:
             assert conn.exec_driver_sql("SELECT title,capacity,latitude,longitude,venue_type FROM events WHERE id=71").one() == (
                 "Historical event", 6, None, None, None)
-            assert conn.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == CURRENT_SCHEMA_VERSION == 9
+            assert conn.exec_driver_sql("SELECT MAX(version) FROM schema_migrations").scalar_one() == CURRENT_SCHEMA_VERSION == 10
         assert migrate_database(engine) is False
     finally:
         engine.dispose()
@@ -132,5 +132,62 @@ def test_service_layer_rejects_unpaired_coordinates(tmp_path: Path):
         with sessions() as session:
             event = session.get(Event, event_id)
             assert event.latitude == 0 and event.longitude == 0
+    finally:
+        engine.dispose()
+
+
+def test_facility_association_and_published_venue_changes(api):
+    owner = organizer_auth(api)
+    event = ready_event() | {"courtslot_facility_id": "fac-bandung-lapangan"}
+    created = api.post("/api/events", headers=owner, json=event)
+    assert created.status_code == 201, created.text
+    event_id = created.json()["id"]
+    detail = f"/api/organizer/events/{event_id}"
+    assert api.get(detail, headers=owner).json()["courtslot_facility_id"] == "fac-bandung-lapangan"
+    assert api.post(f"/api/events/{event_id}/publish", headers=owner).status_code == 200
+    public = f"/api/events/{event_id}"
+    assert api.get(public).json()["courtslot_facility_id"] == "fac-bandung-lapangan"
+    response = api.patch(f"{public}/published", headers=owner, json={"location": "Another venue"})
+    assert response.status_code == 200, response.text
+    updated = api.get(detail, headers=owner).json()
+    assert all(updated[name] is None for name in ("latitude", "longitude", "venue_type", "courtslot_facility_id"))
+    response = api.patch(f"{public}/published", headers=owner, json={
+        "location": "New court", "courtslot_facility_id": "fac-new", "latitude": 0, "longitude": 0,
+        "venue_type": "outdoor",
+    })
+    assert response.status_code == 200, response.text
+    assert api.get(public).json()["courtslot_facility_id"] == "fac-new"
+    assert api.patch(f"{public}/published", headers=owner, json={"latitude": None}).status_code == 409
+
+
+def test_draft_facility_association_clears_on_manual_venue_change(api):
+    owner = organizer_auth(api)
+    event_id = api.post("/api/events", headers=owner, json=ready_event() | {
+        "courtslot_facility_id": "fac-bandung-lapangan",
+    }).json()["id"]
+    assert api.patch(f"/api/events/{event_id}", headers=owner, json={"latitude": -7.0}).status_code == 200
+    detail = api.get(f"/api/organizer/events/{event_id}", headers=owner).json()
+    assert detail["courtslot_facility_id"] is None
+    assert detail["longitude"] == 107.6191
+    assert api.patch(f"/api/events/{event_id}", headers=owner, json={
+        "event_format": "online", "courtslot_facility_id": "fac-invalid",
+    }).status_code == 409
+
+
+def test_schema_v9_to_v10_preserves_event_and_participation(tmp_path):
+    engine = create_sqlite_engine(tmp_path / "venue-upgrade.sqlite3")
+    try:
+        migrate_database(engine)
+        with engine.begin() as conn:
+            conn.exec_driver_sql("ALTER TABLE events DROP COLUMN courtslot_facility_id")
+            conn.exec_driver_sql("DELETE FROM schema_migrations WHERE version=10")
+            conn.exec_driver_sql("INSERT INTO events (id,title,capacity,status,waitlist_enabled) VALUES (71,'Existing event',6,'published',0)")
+            conn.exec_driver_sql("INSERT INTO registrations (id,event_id,participant_id,status) VALUES (81,71,'participant-legacy','confirmed')")
+        assert migrate_database(engine) is True
+        check_database_ready(engine)
+        with engine.connect() as conn:
+            assert conn.exec_driver_sql("SELECT title, courtslot_facility_id FROM events WHERE id=71").one() == ("Existing event", None)
+            assert conn.exec_driver_sql("SELECT event_id,status FROM registrations WHERE id=81").one() == (71, "confirmed")
+        assert migrate_database(engine) is False
     finally:
         engine.dispose()

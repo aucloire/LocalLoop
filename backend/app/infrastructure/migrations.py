@@ -8,7 +8,7 @@ from sqlalchemy import Connection, Engine, inspect
 
 from app.domain.models import AuthRateLimit, Base, InterestQuestion, InterestResponse, Notification
 
-CURRENT_SCHEMA_VERSION = 9
+CURRENT_SCHEMA_VERSION = 10
 AUDIENCE_TABLES = {"interest_questions", "interest_responses"}
 NOTIFICATION_TABLE = Notification.__tablename__
 RATE_LIMIT_TABLE = AuthRateLimit.__tablename__
@@ -102,6 +102,8 @@ def _verify_schema(connection: Connection, *, version: int = CURRENT_SCHEMA_VERS
                 absent -= EVENT_V7_ADDITIONS.keys()
             if version < 9:
                 absent -= EVENT_V9_ADDITIONS.keys()
+            if version < 10:
+                absent.discard("courtslot_facility_id")
         if name == "users" and version < 4:
             absent.discard("full_name")
         if absent:
@@ -137,7 +139,14 @@ def _upgrade_unversioned(connection: Connection, tables: set[str]) -> None:
 
     for name in tables & known_tables:
         expected = {column.name for column in Base.metadata.tables[name].columns}
-        allowed_missing = (set(LEGACY_EVENT_ADDITIONS) | set(EVENT_V3_ADDITIONS) | set(EVENT_V7_ADDITIONS) | set(EVENT_V9_ADDITIONS)) if name == "events" else ({"full_name"} if name == "users" else set())
+        if name == "events":
+            allowed_missing = (
+                set(LEGACY_EVENT_ADDITIONS) | set(EVENT_V3_ADDITIONS)
+                | set(EVENT_V7_ADDITIONS) | set(EVENT_V9_ADDITIONS)
+                | {"courtslot_facility_id"}
+            )
+        else:
+            allowed_missing = {"full_name"} if name == "users" else set()
         missing = expected - _columns(connection, name) - allowed_missing
         if missing:
             raise UnsupportedSchema(
@@ -307,6 +316,12 @@ def migrate_database(engine: Engine) -> bool:
                     """)
                 _verify_schema(connection, version=9)
                 connection.exec_driver_sql("INSERT INTO schema_migrations (version) VALUES (9)")
+
+            if 10 not in versions:
+                if "courtslot_facility_id" not in _columns(connection, "events"):
+                    connection.exec_driver_sql("ALTER TABLE events ADD COLUMN courtslot_facility_id VARCHAR(128)")
+                _verify_schema(connection, version=10)
+                connection.exec_driver_sql("INSERT INTO schema_migrations (version) VALUES (10)")
             connection.commit()
             return True
         except Exception:

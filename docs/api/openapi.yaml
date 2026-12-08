@@ -14,7 +14,7 @@ info:
     hashes. Login issues one-hour JWTs using a server-side signing secret.
     Accounts select exactly one role during registration.
     Event catalog and organizer draft editing support richer schedule and search fields.
-    Published event edits are deliberately disabled; organizers may cancel events.
+    Organizers can edit upcoming published events; logistics changes notify active participants.
 tags:
   - name: Health
   - name: Events
@@ -224,6 +224,32 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /api/events/{event_id}/published:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    patch:
+      tags: [Events]
+      operationId: update_published_event
+      x-implementation-status: implemented
+      summary: Update an upcoming published event owned by the organizer
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishedEventUpdateRequest'
+      responses:
+        '200':
+          description: Event updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishedEventUpdateResult'
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /api/events/{event_id}/cancel:
     parameters:
       - $ref: '#/components/parameters/EventId'
@@ -958,6 +984,7 @@ components:
         latitude: {type: [number, 'null'], minimum: -90, maximum: 90}
         longitude: {type: [number, 'null'], minimum: -180, maximum: 180}
         venue_type: {type: [string, 'null'], enum: [indoor, outdoor, mixed, unknown, null]}
+        courtslot_facility_id: {type: [string, 'null'], minLength: 1, maxLength: 128}
     OrganizerEventsResponse:
       type: object
       required: [items]
@@ -1086,6 +1113,7 @@ components:
         latitude: {type: [number, 'null'], minimum: -90, maximum: 90}
         longitude: {type: [number, 'null'], minimum: -180, maximum: 180}
         venue_type: {type: [string, 'null'], enum: [indoor, outdoor, mixed, unknown, null]}
+        courtslot_facility_id: {type: [string, 'null'], minLength: 1, maxLength: 128}
         category:
           type: [string, 'null']
           maxLength: 64
@@ -1101,7 +1129,7 @@ components:
     EventUpdateRequest:
       type: object
       additionalProperties: false
-      description: Any omitted field stays unchanged; only draft events may be updated. Latitude and longitude must both be set or both be null.
+      description: Draft-only update. Omitted fields remain unchanged except venue metadata invalidated by a location or facility change. Coordinates must form a pair. A facility association is optional and does not confirm a reservation.
       properties:
         title: {type: string, minLength: 1, maxLength: 200}
         capacity: {type: integer, minimum: 1}
@@ -1113,6 +1141,7 @@ components:
         latitude: {type: [number, 'null'], minimum: -90, maximum: 90}
         longitude: {type: [number, 'null'], minimum: -180, maximum: 180}
         venue_type: {type: [string, 'null'], enum: [indoor, outdoor, mixed, unknown, null]}
+        courtslot_facility_id: {type: [string, 'null'], minLength: 1, maxLength: 128}
         category: {type: [string, 'null'], maxLength: 64}
         description: {type: [string, 'null'], maxLength: 2000}
         registration_opens_at: {type: [string, 'null'], format: date-time}
@@ -1122,6 +1151,27 @@ components:
       required: [status]
       properties:
         status: {type: string, const: draft}
+    PublishedEventUpdateRequest:
+      type: object
+      additionalProperties: false
+      description: Only upcoming published events may be edited. Replacing a venue clears omitted location metadata and invalidates the previous facility association unless explicitly supplied. Logistics changes notify active participants.
+      properties:
+        title: {type: [string, 'null'], minLength: 1, maxLength: 200}
+        category: {type: [string, 'null'], maxLength: 64}
+        description: {type: [string, 'null'], maxLength: 2000}
+        starts_at: {type: [string, 'null'], format: date-time}
+        ends_at: {type: [string, 'null'], format: date-time}
+        location: {type: [string, 'null'], maxLength: 240}
+        latitude: {type: [number, 'null'], minimum: -90, maximum: 90}
+        longitude: {type: [number, 'null'], minimum: -180, maximum: 180}
+        venue_type: {type: [string, 'null'], enum: [indoor, outdoor, mixed, unknown, null]}
+        courtslot_facility_id: {type: [string, 'null'], minLength: 1, maxLength: 128}
+    PublishedEventUpdateResult:
+      type: object
+      required: [changed, participants_notified]
+      properties:
+        changed: {type: boolean}
+        participants_notified: {type: integer, minimum: 0}
     EventCancellationRequest:
       type: object
       additionalProperties: false
@@ -1178,6 +1228,7 @@ components:
         latitude: {type: [number, 'null'], minimum: -90, maximum: 90}
         longitude: {type: [number, 'null'], minimum: -180, maximum: 180}
         venue_type: {type: [string, 'null'], enum: [indoor, outdoor, mixed, unknown, null]}
+        courtslot_facility_id: {type: [string, 'null'], minLength: 1, maxLength: 128}
         registration_opens_at: {type: [string, 'null'], format: date-time}
         registration_closes_at: {type: [string, 'null'], format: date-time}
     EventListResponse:
