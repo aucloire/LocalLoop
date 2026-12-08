@@ -39,6 +39,7 @@ class EventDraftRequest(BaseModel):
     latitude: float | None = Field(default=None, ge=-90, le=90, allow_inf_nan=False)
     longitude: float | None = Field(default=None, ge=-180, le=180, allow_inf_nan=False)
     venue_type: Literal["indoor", "outdoor", "mixed", "unknown"] | None = None
+    courtslot_facility_id: str | None = Field(default=None, min_length=1, max_length=128)
     category: str | None = Field(default=None, max_length=64)
     description: str | None = Field(default=None, max_length=2000)
     registration_opens_at: AwareDatetime | None = None
@@ -65,6 +66,7 @@ class EventUpdateRequest(BaseModel):
     latitude: float | None = Field(default=None, ge=-90, le=90, allow_inf_nan=False)
     longitude: float | None = Field(default=None, ge=-180, le=180, allow_inf_nan=False)
     venue_type: Literal["indoor", "outdoor", "mixed", "unknown"] | None = None
+    courtslot_facility_id: str | None = Field(default=None, min_length=1, max_length=128)
     category: str | None = Field(default=None, max_length=64)
     description: str | None = Field(default=None, max_length=2000)
     registration_opens_at: AwareDatetime | None = None
@@ -152,6 +154,7 @@ def create_organizer_event(
             latitude=body.latitude,
             longitude=body.longitude,
             venue_type=body.venue_type,
+            courtslot_facility_id=body.courtslot_facility_id,
             category=body.category,
             description=body.description,
             registration_opens_at=body.registration_opens_at,
@@ -228,6 +231,10 @@ class PublishedEventUpdateRequest(BaseModel):
     starts_at: AwareDatetime | None = None
     ends_at: AwareDatetime | None = None
     location: str | None = Field(default=None, max_length=240)
+    latitude: float | None = Field(default=None, ge=-90, le=90, allow_inf_nan=False)
+    longitude: float | None = Field(default=None, ge=-180, le=180, allow_inf_nan=False)
+    venue_type: Literal["indoor", "outdoor", "mixed", "unknown"] | None = None
+    courtslot_facility_id: str | None = Field(default=None, min_length=1, max_length=128)
 
     @field_validator("title")
     @classmethod

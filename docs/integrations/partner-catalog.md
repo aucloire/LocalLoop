@@ -131,6 +131,7 @@ The detail endpoint returns one object with the same fields as an individual ite
 | `latitude` | number, optional | WGS84 latitude, −90..90, supplied with longitude |
 | `longitude` | number, optional | WGS84 longitude, −180..180, supplied with latitude |
 | `venue_type` | string, optional | `indoor`, `outdoor`, `mixed` or `unknown` |
+| `courtslot_facility_id` | string, optional | CourtSlot facility associated by the organizer; not a reservation reference |
 | `registration_opens_at` | datetime, optional | Registration opening instant, UTC |
 | `registration_closes_at` | datetime, optional | Registration closing instant, UTC |
 
@@ -157,7 +158,7 @@ Error responses for `401`, `404`, and `503` use flat `code` and `message` fields
 
 **Aeriva:** Published event dates, times, format, category, optional WGS84 coordinates, and text location can provide event context for environmental advisories. Coordinates may be omitted, and the catalog provides neither forecasts nor environmental scores. If coordinates are absent, the consumer must ask the user to select a location rather than guess.
 
-**CourtSlot:** Published event dates, times, location, format, and capacity can provide context for facility discovery. The catalog does **not** currently contain CourtSlot facility IDs, booking references, or confirmed reservations. LocalLoop's event capacity is unrelated to a facility's bookable capacity. **Facility availability must never be treated as a reservation confirmation.**
+**CourtSlot:** Published event dates, times, location, format, and capacity can provide context for facility discovery. The optional `courtslot_facility_id` identifies an associated facility, not a verified reservation. The catalog does not contain booking references or confirmed reservations. LocalLoop's event capacity is unrelated to a facility's bookable capacity. **Facility availability must never be treated as a reservation confirmation.**
 
 This interface only covers **partner-to-LocalLoop event data retrieval**. LocalLoop's separate requests to Aeriva and CourtSlot will require each team's own API documentation and credentials. Nothing in the event catalog authorizes access to LocalLoop user accounts, participant identities, individual registrations, attendance, or interest responses.
 

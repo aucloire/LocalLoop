@@ -34,6 +34,7 @@ class EventSummary(BaseModel):
     latitude: float | None = None
     longitude: float | None = None
     venue_type: Literal["indoor", "outdoor", "mixed", "unknown"] | None = None
+    courtslot_facility_id: str | None = None
     registration_opens_at: datetime | None = None
     registration_closes_at: datetime | None = None
 

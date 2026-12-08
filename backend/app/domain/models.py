@@ -83,6 +83,7 @@ class Event(Base):
     latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     venue_type: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    courtslot_facility_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     waitlist_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     status: Mapped[str] = mapped_column(String(16), default=EventStatus.DRAFT.value)
 
