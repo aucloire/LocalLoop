@@ -27,6 +27,25 @@ compose() {
         -f "$release/compose.yaml" -f "$release/compose.stb.yaml" "$@"
 }
 
+require_options() {
+    local release=$1 command=$2 options option
+    shift 2
+    options=$(compose "$release" "$command" --help) || return 1
+    for option in "$@"; do
+        if ! grep -Eq -- "(^|[[:space:],])${option}([[:space:]=,]|$)" <<< "$options"; then
+            echo "Installed Docker Compose does not support $command $option; upgrade Compose before deployment." >&2
+            return 1
+        fi
+    done
+}
+
+verify_images() {
+    local release=$1 image
+    while IFS='=' read -r _ image; do
+        docker image inspect "$image" >/dev/null || return 1
+    done < "$release/images.env"
+}
+
 health() {
     curl --fail --silent --show-error --max-time 5 http://127.0.0.1:8765/api/health >/dev/null &&
         curl --fail --silent --show-error --max-time 5 http://127.0.0.1:8765/api/context/health >/dev/null
@@ -78,7 +97,10 @@ if expected:
     raise SystemExit("Incomplete release image manifest")
 PY
 compose "$candidate" config --quiet
+require_options "$candidate" run --rm --no-deps -T --entrypoint
+require_options "$candidate" up --no-build --pull --wait --wait-timeout
 compose "$candidate" pull core integration gateway
+verify_images "$candidate"
 [[ $(awk '/MemAvailable:/ {print $2}' /proc/meminfo) -ge 409600 ]] || { echo 'Available RAM fell below 400 MiB during image pull.' >&2; exit 1; }
 [[ $(df -Pk "$STATE" | awk 'END {print $4}') -ge 1048576 ]] || { echo 'Less than 1 GiB remains for backups and migration.' >&2; exit 1; }
 core_image=$(sed -n 's/^LOCALLOOP_CORE_IMAGE=//p' "$candidate/images.env")
@@ -93,7 +115,8 @@ recover() {
         compose "$candidate" stop gateway integration core || true
         if [[ -n "$current" && -f "$STATE/releases/$current/images.env" ]]; then
             old="$STATE/releases/$current"
-            if compose "$old" run --rm --no-deps --pull never -T core python -m app.cli.migrate --database "$DB" --check &&
+            if verify_images "$old" &&
+                compose "$old" run --rm --no-deps -T core python -m app.cli.migrate --database "$DB" --check &&
                 compose "$old" up -d --no-build --pull never --wait --wait-timeout 120 core integration gateway && health; then
                 rm -f "$STATE/maintenance"
                 echo "Previous compatible release $current is running." >&2
@@ -145,10 +168,10 @@ with sqlite3.connect(Path(sys.argv[1]).resolve().as_uri() + '?mode=ro', uri=True
 PY
 mv "$backup.tmp" "$backup"
 echo "Verified backup: $backup"
-compose "$candidate" run --rm --no-deps --pull never -T core python -m app.cli.migrate --database "$DB"
-compose "$candidate" run --rm --no-deps --pull never -T core python -m app.cli.migrate --database "$DB" --check
+compose "$candidate" run --rm --no-deps -T core python -m app.cli.migrate --database "$DB"
+compose "$candidate" run --rm --no-deps -T core python -m app.cli.migrate --database "$DB" --check
 compose "$candidate" up -d --no-build --pull never --wait --wait-timeout 120 core integration
-compose "$candidate" run --rm --no-deps --pull never -T --entrypoint nginx gateway -t -c /etc/nginx/nginx.conf
+compose "$candidate" run --rm --no-deps -T --entrypoint nginx gateway -t -c /etc/nginx/nginx.conf
 compose "$candidate" up -d --no-build --pull never --wait --wait-timeout 120 gateway
 health
 printf '%s\n' "$tag" > "$STATE/current.tmp"
