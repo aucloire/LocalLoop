@@ -16,6 +16,7 @@ exception with the course staff before deployment.
 | `LOCALLOOP_AERIVA_API_KEY` | Outbound credential issued by AERIVA |
 | `COURTSLOT_BASE_URL` | `https://courtslot.stei.fun` |
 | `LOCALLOOP_COURTSLOT_API_KEY` | Outbound credential issued by CourtSlot |
+| `LOCALLOOP_GEOAPIFY_API_KEY` | Optional free Geoapify geocoding credential |
 
 Keep credentials in a private server environment. The Core API's incoming
 `LOCALLOOP_PARTNER_*_API_KEY` variables are not outbound credentials. The
@@ -70,6 +71,34 @@ are distinct states; partial environmental results retain nullable indicators.
 Unknown events and facilities return 404, invalid input returns 400/422,
 invalid user authentication returns 401, and disallowed roles return 403.
 
+## Optional venue geocoding
+
+`POST /api/context/planning/geocode` requires an organizer token and a JSON
+body such as `{"query":"Jalan Ganesha, Bandung"}`. It performs a read-only
+address lookup against Geoapify. Results contain `data.items` (label, latitude
+as `lat`, longitude as `lon`, result type and confidence) and `data.attribution`.
+Only Indonesian OpenStreetMap amenity, building and street matches are returned;
+city or region centroids are not substituted for a venue. An empty list is a
+valid no-match result. The caller must let the organizer confirm a match,
+identify street-level results as approximate, and never auto-select a result.
+A manually entered venue without confirmed coordinates is still valid.
+
+Create a free key at https://myprojects.geoapify.com/ and set
+`LOCALLOOP_GEOAPIFY_API_KEY` privately. The free plan currently permits 3,000
+credits/day and five requests/second (https://www.geoapify.com/pricing/).
+This adapter uses one provider request per submitted search, no automatic retry,
+no server-side search cache, and a per-process rolling limit of 2,000 attempts
+per 24 hours and four per second. Counters reset on restart; monitor the actual
+provider quota and use a single active instance. Missing credentials, quota
+exhaustion and outages return a nonblocking unavailable result.
+
+Only the submitted venue query is shared with Geoapify, not user tokens or
+account data. Do not enter personal or private addresses without authorization.
+Do not enable upstream HTTP URL logging (the provider key is a query parameter).
+Display the returned Geoapify and OpenStreetMap attribution links beside search
+results and wherever the geocoded event location is reused, including published
+catalog documentation. This utility does not replace either partner API.
+
 ## Reliability and security
 
 The service validates LocalLoop access tokens through `/api/auth/me`. Only that
@@ -87,7 +116,7 @@ Original provider timestamps are retained. AERIVA planning warning availability
 is distinct from an empty warning list.
 
 Per-process admission limits are 120 authentication attempts, 25 authenticated
-requests total, and 15 per user per rolling minute. Each provider has a separate
+requests total, and 15 per user per rolling minute. Each partner has a separate
 50-attempt rolling-minute budget including retries. These limits deliberately
 leave headroom below the documented partner quota of 60 requests/minute/key.
 Use one worker and one active integration instance until rate limiting is shared

@@ -81,3 +81,13 @@ See [integration service documentation](../../integration/README.md) for the
 LocalLoop-facing endpoints, access controls, configuration and tests. The
 integration does not perform partner reservations or automatically change an
 event. Deployment requires a permitted host, HTTPS, and gateway ingress limits.
+
+## Optional address resolution
+
+For venues not listed in CourtSlot, the organizer may explicitly search for a
+location using the integration service's `POST /api/context/planning/geocode`
+route. The optional Geoapify utility resolves candidate coordinates; it is not
+a substitute for either group API. The organizer must confirm the match before
+requesting AERIVA advice or storing the coordinates. An unresolved address does
+not block publication. The integration service handles the Geoapify key, quota,
+response validation and provider attribution. See [integration documentation](../../integration/README.md#optional-venue-geocoding).

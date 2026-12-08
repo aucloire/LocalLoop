@@ -30,6 +30,7 @@ class Settings:
     timeout_seconds: float = 10.0
     courtslot_base_url: str = "https://courtslot.stei.fun"
     courtslot_api_key: str | None = None
+    geoapify_api_key: str | None = None
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -39,6 +40,7 @@ class Settings:
             aeriva_api_key=getenv("LOCALLOOP_AERIVA_API_KEY") or None,
             courtslot_base_url=_safe_base_url(getenv("COURTSLOT_BASE_URL", "https://courtslot.stei.fun")),
             courtslot_api_key=getenv("LOCALLOOP_COURTSLOT_API_KEY") or None,
+            geoapify_api_key=getenv("LOCALLOOP_GEOAPIFY_API_KEY") or None,
         )
 
 
@@ -199,6 +201,16 @@ class IntegrationCache:
         while attempts and attempts[0] <= now - 60:
             attempts.popleft()
         if len(attempts) >= 50:
+            return False
+        attempts.append(now)
+        return True
+
+    def reserve_geocoding(self) -> bool:
+        now = monotonic()
+        attempts = self._attempts.setdefault("geoapify", deque())
+        while attempts and attempts[0] <= now - 86400:
+            attempts.popleft()
+        if len(attempts) >= 2000 or (len(attempts) >= 4 and attempts[-4] > now - 1):
             return False
         attempts.append(now)
         return True

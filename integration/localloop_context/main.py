@@ -11,6 +11,7 @@ from pydantic import AwareDatetime
 
 from localloop_context.access import RequestLimits, require_identity, require_organizer
 from localloop_context.courtslot import facility_context
+from localloop_context.geocoding import AddressSearch, geocode_address
 from localloop_context.service import IntegrationCache, Settings, contextual_advisory, planning_advisory
 
 
@@ -104,3 +105,9 @@ async def facility(request: Request, facility_id: FacilityId) -> JSONResponse:
 async def availability(request: Request, facility_id: FacilityId,
                        start: AwareDatetime, end: AwareDatetime) -> JSONResponse:
     return result(await facility_context(*services(request), facility_id=facility_id, start=start, end=end))
+
+
+@app.post("/api/context/planning/geocode", tags=["Location"],
+          dependencies=[Depends(require_organizer)])
+async def search_location(request: Request, body: AddressSearch) -> JSONResponse:
+    return result(await geocode_address(*services(request), body.query))

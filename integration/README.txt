@@ -12,6 +12,7 @@ Configuration (private server environment)
   LOCALLOOP_AERIVA_API_KEY=<issued by AERIVA>
   COURTSLOT_BASE_URL=https://courtslot.stei.fun
   LOCALLOOP_COURTSLOT_API_KEY=<issued by CourtSlot>
+  LOCALLOOP_GEOAPIFY_API_KEY=<optional free Geoapify key>
 
 Install from the repository root in an activated Python environment:
   python -m pip install -e './integration[dev]'
@@ -28,6 +29,11 @@ GET endpoints:
   /api/context/facilities/{facility_id}/availability
   /api/context/planning/environment/{kind}
   /api/context/events/{event_id}/{kind}
+
+POST /api/context/planning/geocode: optional organizer address lookup;
+body {"query":"venue address"}. Returns candidate coordinates and attribution.
+No match or unavailable data does not prevent event creation. See README.md
+for quota and attribution requirements.
 
 Environment kind: assessment, recommendations, planning-data.
 Data routes require a LocalLoop Bearer access token. Organizer access is
