@@ -1,0 +1,8 @@
+services:
+  gateway:
+    ports:
+      - "127.0.0.1:8765:8080"
+volumes:
+  sqlite-data:
+    external: true
+    name: localloop_sqlite-data

@@ -1,5 +1,3 @@
-# Isolated STB deployment: core + Nginx + optional Cloudflare Tunnel.
-# No host ports are published by default. See compose.local.yaml for loopback-only smoke tests.
 name: localloop
 
 services:
@@ -7,8 +5,13 @@ services:
     build:
       context: ..
       dockerfile: infra/Dockerfile
-    image: localloop-core:local
+    image: ${LOCALLOOP_CORE_IMAGE:-localloop-core:local}
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
     environment:
       LOCALLOOP_DATABASE_PATH: /var/lib/localloop/localloop.sqlite3
       LOCALLOOP_JWT_SECRET: ${LOCALLOOP_JWT_SECRET:?Configure LOCALLOOP_JWT_SECRET in private .env}
@@ -34,16 +37,59 @@ services:
       retries: 3
       start_period: 20s
 
+  integration:
+    build:
+      context: ..
+      dockerfile: infra/Integration.Dockerfile
+    image: ${LOCALLOOP_INTEGRATION_IMAGE:-localloop-integration:local}
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+    environment:
+      LOCALLOOP_API_BASE_URL: http://core:8765
+      AERIVA_BASE_URL: ${AERIVA_BASE_URL:-https://apayapapaya.stei.site}
+      LOCALLOOP_AERIVA_API_KEY: ${LOCALLOOP_AERIVA_API_KEY:-}
+      COURTSLOT_BASE_URL: ${COURTSLOT_BASE_URL:-https://courtslot.stei.fun}
+      LOCALLOOP_COURTSLOT_API_KEY: ${LOCALLOOP_COURTSLOT_API_KEY:-}
+      LOCALLOOP_GEOAPIFY_API_KEY: ${LOCALLOOP_GEOAPIFY_API_KEY:-}
+    networks:
+      - core-net
+      - edge-net
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    user: "10001:10001"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    mem_limit: 192m
+    cpus: 0.50
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8780/api/context/health', timeout=3).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
   gateway:
-    image: nginx:1.28-alpine
+    build:
+      context: ..
+      dockerfile: infra/Gateway.Dockerfile
+    image: ${LOCALLOOP_GATEWAY_IMAGE:-localloop-gateway:local}
     entrypoint: ["nginx", "-c", "/etc/nginx/nginx.conf", "-g", "daemon off;"]
     user: "101:101"
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
     depends_on:
       core:
         condition: service_healthy
-    volumes:
-      - ./nginx.conf:/etc/nginx/nginx.conf:ro
     read_only: true
     tmpfs:
       - /tmp:size=16m,mode=1777
@@ -69,6 +115,11 @@ services:
     image: cloudflare/cloudflared:latest
     command: ["tunnel", "--no-autoupdate", "run"]
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
     depends_on:

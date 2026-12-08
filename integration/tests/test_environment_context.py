@@ -311,3 +311,16 @@ def test_planning_preview_reuses_environment_contract_without_event_lookup(api, 
     assert "event_id" not in response.json()
     assert not state["localloop_calls"]
     assert state["aeriva_calls"][0].url.path.endswith(kind)
+
+
+def test_private_core_address_is_permitted_only_for_core(monkeypatch):
+    monkeypatch.setenv("LOCALLOOP_API_BASE_URL", "http://core:8765")
+    assert Settings.from_env().localloop_base_url == "http://core:8765"
+    with pytest.raises(ValueError):
+        _safe_base_url("http://core:8765")
+    for url in ("http://core:8780", "http://core:8765/path", "http://core.evil.test:8765"):
+        with pytest.raises(ValueError):
+            _safe_base_url(url, allow_internal_core=True)
+    monkeypatch.setenv("AERIVA_BASE_URL", "http://core:8765")
+    with pytest.raises(ValueError):
+        Settings.from_env()

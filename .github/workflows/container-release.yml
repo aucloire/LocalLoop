@@ -1,0 +1,150 @@
+name: Container release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-container-release
+  cancel-in-progress: false
+
+jobs:
+  backend:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/backend-ci.yml
+
+  mobile:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/expo-ci.yml
+
+  images:
+    needs: [backend, mobile]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      core: ${{ steps.core.outputs.digest }}
+      integration: ${{ steps.integration.outputs.digest }}
+      gateway: ${{ steps.gateway.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build Core
+        id: core
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/aucloire/localloop-core:sha-${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/aucloire/LocalLoop
+          cache-from: type=gha,scope=core
+          cache-to: type=gha,scope=core,mode=max
+      - name: Build integration
+        id: integration
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/Integration.Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/aucloire/localloop-integration:sha-${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/aucloire/LocalLoop
+          cache-from: type=gha,scope=integration
+          cache-to: type=gha,scope=integration,mode=max
+      - name: Build gateway
+        id: gateway
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/Gateway.Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/aucloire/localloop-gateway:sha-${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/aucloire/LocalLoop
+          cache-from: type=gha,scope=gateway
+          cache-to: type=gha,scope=gateway,mode=max
+
+  publish:
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      packages: read
+    env:
+      CORE_DIGEST: ${{ needs.images.outputs.core }}
+      INTEGRATION_DIGEST: ${{ needs.images.outputs.integration }}
+      GATEWAY_DIGEST: ${{ needs.images.outputs.gateway }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      LOCALLOOP_JWT_SECRET: ci-only-not-a-production-secret-0000000000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify release images through the gateway
+        shell: bash
+        run: |
+          set -euo pipefail
+          for digest in "$CORE_DIGEST" "$INTEGRATION_DIGEST" "$GATEWAY_DIGEST"; do
+            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          done
+          printf 'LOCALLOOP_CORE_IMAGE=ghcr.io/aucloire/localloop-core@%s\nLOCALLOOP_INTEGRATION_IMAGE=ghcr.io/aucloire/localloop-integration@%s\nLOCALLOOP_GATEWAY_IMAGE=ghcr.io/aucloire/localloop-gateway@%s\n' \
+            "$CORE_DIGEST" "$INTEGRATION_DIGEST" "$GATEWAY_DIGEST" > "$RUNNER_TEMP/images.env"
+          compose=(docker compose -p localloop-ci --env-file "$RUNNER_TEMP/images.env" -f infra/compose.yaml -f infra/compose.local.yaml)
+          trap '"${compose[@]}" down -v' EXIT
+          "${compose[@]}" config --quiet
+          "${compose[@]}" pull core integration gateway
+          "${compose[@]}" up -d --no-build --pull never --wait --wait-timeout 120 core integration gateway
+          curl --fail --silent --show-error http://127.0.0.1:8765/api/health
+          curl --fail --silent --show-error http://127.0.0.1:8765/api/context/health
+          [[ $(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8765/api/context/facilities) == 401 ]]
+          python3 - <<'PYTEST'
+          import json, urllib.request
+          base = 'http://127.0.0.1:8765'
+          def call(path, body=None, token=None):
+              headers = {'Content-Type': 'application/json'}
+              if token:
+                  headers['Authorization'] = 'Bearer ' + token
+              request = urllib.request.Request(base + path, data=json.dumps(body).encode() if body is not None else None, headers=headers)
+              with urllib.request.urlopen(request, timeout=15) as response:
+                  return json.load(response)
+          account = {'email': 'release-ci@example.com', 'password': 'ci-test-password-1234', 'role': 'organizer'}
+          call('/api/auth/register', account)
+          token = call('/api/auth/login', {k: account[k] for k in ('email', 'password')})['access_token']
+          result = call('/api/context/facilities', token=token)
+          assert result['status'] == 'unavailable' and result['reason'] == 'courtslot_key_not_configured', result
+          PYTEST
+          "${compose[@]}" exec -T core python -m app.cli.migrate --database /var/lib/localloop/localloop.sqlite3 --check
+      - name: Publish approved deployment
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha) != "$GITHUB_SHA" ]]; then
+            echo 'A newer main revision exists; this release will not be promoted.'
+            exit 0
+          fi
+          tag="deploy-$GITHUB_SHA"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo 'This revision already has a release. Existing release assets are not replaced.'
+            exit 0
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --title "Deployment ${GITHUB_SHA:0:12}" \
+            --notes 'Backend and mobile CI passed. Release images verified through the local gateway.' \
+            --latest "$RUNNER_TEMP/images.env" infra/compose.yaml infra/compose.stb.yaml

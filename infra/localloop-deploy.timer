@@ -1,0 +1,11 @@
+[Unit]
+Description=Check for approved LocalLoop releases
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=3min
+RandomizedDelaySec=15s
+Unit=localloop-deploy.service
+
+[Install]
+WantedBy=timers.target
