@@ -3,9 +3,8 @@
 The standalone FastAPI service combines LocalLoop event metadata with CourtSlot
 facility discovery and availability, and AERIVA environmental advisories. It
 has no database and does not perform reservations or change event registrations.
-The deployment location is independent of the API contract. Run locally or on an
-external host under the written assignment requirements; confirm any STB
-exception with the course staff before deployment.
+The service can run locally or in a separate container on the STB under the
+course staff approval reported by the team. See [STB deployment](../infra/README.md).
 
 ## Configuration
 
@@ -21,7 +20,8 @@ exception with the course staff before deployment.
 Keep credentials in a private server environment. The Core API's incoming
 `LOCALLOOP_PARTNER_*_API_KEY` variables are not outbound credentials. The
 integration process does not automatically load `.env`. Public upstreams must
-use HTTPS; HTTP is allowed only for loopback upstreams in development.
+use HTTPS; loopback HTTP is allowed for development. Compose uses the exact
+private Core address `http://core:8765`, which is permitted only for Core.
 
 From the repository root in an activated Python environment:
 

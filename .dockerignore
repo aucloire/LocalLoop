@@ -16,5 +16,9 @@
 **/*.db
 backups/
 README.pdf
-integration/
+frontend/
+**/.env
+**/.env.*
+backend/data/
+integration/tests/
 docs/

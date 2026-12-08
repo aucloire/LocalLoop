@@ -1,7 +1,7 @@
 """HTTP adapters for LocalLoop public events and the agreed AERIVA contract.
 
-This service is run *outside* the shared STB. No keys are sent to browsers or
-Expo; the mobile client calls only this integration service's read-only API.
+No keys are sent to browsers or Expo; the mobile client calls only this
+integration service's read-only API.
 """
 from __future__ import annotations
 
@@ -35,7 +35,9 @@ class Settings:
     @classmethod
     def from_env(cls) -> Settings:
         return cls(
-            localloop_base_url=_safe_base_url(getenv("LOCALLOOP_API_BASE_URL", "https://localloop.stei.fun")),
+            localloop_base_url=_safe_base_url(
+                getenv("LOCALLOOP_API_BASE_URL", "https://localloop.stei.fun"), allow_internal_core=True,
+            ),
             aeriva_base_url=_safe_base_url(getenv("AERIVA_BASE_URL", "https://apayapapaya.stei.site")),
             aeriva_api_key=getenv("LOCALLOOP_AERIVA_API_KEY") or None,
             courtslot_base_url=_safe_base_url(getenv("COURTSLOT_BASE_URL", "https://courtslot.stei.fun")),
@@ -44,8 +46,9 @@ class Settings:
         )
 
 
-def _safe_base_url(raw: str) -> str:
-    """Permit HTTPS endpoints; local HTTP only on loopback for development."""
+def _safe_base_url(raw: str, *, allow_internal_core: bool = False) -> str:
+    if allow_internal_core and raw in ("http://core:8765", "http://core:8765/"):
+        return "http://core:8765"
     parsed = urlparse(raw)
     if parsed.scheme == "https" or (parsed.scheme == "http" and parsed.hostname in ("127.0.0.1", "localhost", "::1")):
         if parsed.hostname and not parsed.username and not parsed.password and not parsed.query and not parsed.fragment and parsed.path in ("", "/"):

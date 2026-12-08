@@ -3,8 +3,8 @@ LocalLoop contextual planning service
 This standalone FastAPI service reads LocalLoop event context and consumes
 CourtSlot facility/availability data and AERIVA environmental advisories.
 It does not create reservations, change registrations, or maintain a database.
-Under the written assignment requirements it runs outside the Core STB;
-any exception requires confirmation from course staff.
+The service can run locally or in a separate STB container under the course
+staff approval reported by the team. See ../infra/README.md.
 
 Configuration (private server environment)
   LOCALLOOP_API_BASE_URL=https://localloop.stei.fun
