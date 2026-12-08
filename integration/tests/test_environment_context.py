@@ -44,6 +44,9 @@ def api(monkeypatch):
 
     def respond(request: httpx.Request) -> httpx.Response:
         if request.url.host == "localloop.test":
+            if request.url.path == "/api/auth/me":
+                assert request.headers["Authorization"] == "Bearer test-user-token"
+                return httpx.Response(200, json={"id": "owner", "role": "organizer"})
             state["localloop_calls"].append(request)
             if state["event"] is None:
                 return httpx.Response(404, json={"code": "EVENT_NOT_FOUND"})
@@ -58,7 +61,7 @@ def api(monkeypatch):
                                   json=state.get(kind), headers=state["aeriva_headers"])
         raise AssertionError(f"Unexpected network host: {request.url.host}")
 
-    with TestClient(app) as client:
+    with TestClient(app, headers={"Authorization": "Bearer test-user-token"}) as client:
         client.app.state.upstream = httpx.AsyncClient(transport=httpx.MockTransport(respond))
         yield client, state
 
@@ -283,6 +286,8 @@ def test_combined_outbound_timeout_is_bounded(api):
     client, state = api
 
     async def slow_upstream(_request):
+        if _request.url.path == "/api/auth/me":
+            return httpx.Response(200, json={"id": "owner", "role": "organizer"})
         await asyncio.sleep(0.05)
         return httpx.Response(200, json=state["event"])
 
@@ -292,3 +297,17 @@ def test_combined_outbound_timeout_is_bounded(api):
     result = client.get("/api/context/events/42/assessment").json()
     assert result["status"] == "unavailable"
     assert result["reason"] == "upstream_timeout"
+
+
+@pytest.mark.parametrize("kind", ["assessment", "recommendations"])
+def test_planning_preview_reuses_environment_contract_without_event_lookup(api, kind):
+    client, state = api
+    response = client.get(f"/api/context/planning/environment/{kind}", params={
+        "lat": EVENT["latitude"], "lon": EVENT["longitude"],
+        "start": EVENT["starts_at"], "end": EVENT["ends_at"],
+    })
+    assert response.status_code == 200
+    assert response.json()["status"] == "insufficient_data"
+    assert "event_id" not in response.json()
+    assert not state["localloop_calls"]
+    assert state["aeriva_calls"][0].url.path.endswith(kind)
