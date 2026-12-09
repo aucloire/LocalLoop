@@ -21,7 +21,7 @@ export function OrganizerShell({ children, tab, scroll = true }: { children: Rea
   return <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
     {scroll ? <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       {children}
-    </ScrollView> : <View style={styles.content}>{children}</View>}
+    </ScrollView> : <View style={[styles.content, { flex: 1 }]}>{children}</View>}
     {tab ? <View style={styles.nav} accessibilityRole="tablist">
       {tabs.map(item => {
         const selected = item.name === tab;
@@ -38,7 +38,7 @@ export function Header({ title, subtitle, back = false }: { title: string; subti
   const router = useRouter();
   return <BrandHeader title={title} subtitle={subtitle} onBack={back ? () => router.back() : undefined} />;
 }
-export function LargeHeading({ children }: { children: ReactNode }) { return <Text style={styles.sectionTitle}>{children}</Text>; }
+export function LargeHeading({ children }: { children: ReactNode }) { return <Text accessibilityRole="header" style={styles.sectionTitle}>{children}</Text>; }
 export function InfoCard({ title, children, tint = 'white' }: { title: string; children: ReactNode; tint?: 'blue' | 'yellow' | 'pink' | 'white' }) {
   const backgroundColor = tint === 'blue' ? theme.paleBlue : tint === 'pink' ? theme.palePink : tint === 'yellow' ? theme.yellow : theme.surface;
   return <View style={[styles.infoCard, { backgroundColor }]}>

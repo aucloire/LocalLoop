@@ -6,7 +6,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { theme } from '../theme';
 import { eventDisplayStatus, getOrganizerEvent, organizerError, getParticipationSummary, wibDate,
   type OrganizerEvent, type ParticipationSummary } from './api';
-import { ActionButton, ErrorNotice, Header, Loading, OrganizerShell } from './Components';
+import { ActionButton, ErrorNotice, Header, LargeHeading, Loading, OrganizerShell } from './Components';
 
 const links = [
   { title: 'Participants & waitlist', detail: 'View registrations and capacity', route: 'participants' },
@@ -58,6 +58,7 @@ export function EventOverviewScreen({ id }: { id: number }) {
         <Text style={styles.detail}>Complete the event before publishing to enable participant management.</Text>
         <ActionButton label="Edit draft" onPress={() => router.push({ pathname: '/organizer-event/edit/[id]', params: { id: String(id) } })} />
       </> : <>
+        <LargeHeading>Event management</LargeHeading>
         <View style={styles.links}>{links.map(link => <Pressable key={link.route} accessibilityRole="button"
           accessibilityLabel={link.title} onPress={() => open(link.route)} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
           <View style={styles.linkBody}><Text style={styles.linkTitle}>{link.title}</Text>

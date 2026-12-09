@@ -7,7 +7,7 @@ import { contextError, contextMessage, findFacilities, getAvailability, getFacil
   type Facility, type GeocodedPlaces, type Recommendation, type Window } from '../api/context';
 import { theme } from '../theme';
 import { BrandHeader } from '../ui/Elements';
-import { ActionButton, Loading, OrganizerShell } from './Components';
+import { ActionButton, LargeHeading, Loading, OrganizerShell } from './Components';
 import { applyResolvedVenue, parseCoordinates, toWibIso, type EventForm } from './eventForm';
 
 const facilityTypes = [{ value: '', label: 'All facilities' }, { value: 'park', label: 'Park' },
@@ -129,18 +129,74 @@ function LocationLookup({ query, token, disabled, onSelect, fail, onBusy }: {
     </PlanningSheet> : null}
   </>;
 }
-function FacilityPicker({ token, range, initialId, onSelect, fail }: { token: string; range: Window | null; initialId: string | null; onSelect(facility: Facility): void; fail: Fail }) {
+function FacilityDetails({ id, token, range, onSelect, onBack }: {
+  id: string; token: string; range: Window | null; onSelect(facility: Facility): void; onBack(): void;
+}) {
+  const [facility, setFacility] = useState<Facility | null>(null);
+  const [availability, setAvailability] = useState<ContextResult<Availability> | null>(null);
+  const [detailError, setDetailError] = useState<Failure | null>(null);
+  const [slotError, setSlotError] = useState<Failure | null>(null);
+  const detail = useOperation(setDetailError), slotsOp = useOperation(setSlotError);
+  useEffect(() => { void detail.run(() => getFacility(id, token), result => setFacility(result.data)); }, [id, token]);
+  const start = range?.start, end = range?.end;
+  useEffect(() => {
+    if (!facility || !start || !end) return;
+    setAvailability(null); setSlotError(null);
+    void slotsOp.run(() => getAvailability(facility.id, { start, end }, token), setAvailability);
+  }, [facility?.id, start, end, token]);
+  const slots = availability?.data?.slots ?? [];
+  const units = Array.from(new Set(slots.map(slot => slot.unit_id)));
+  return <View style={styles.flex}>
+    <BrandHeader title={facility?.name ?? 'Facility details'} subtitle={facility?.address ?? ''} onBack={onBack}/>
+    <ScrollView style={styles.flex} contentContainerStyle={styles.detailContent} keyboardShouldPersistTaps="handled">
+      {detail.busy ? <Loading/> : null}
+      {detailError ? <><Text style={styles.body}>{detailError.message}</Text>
+        <ActionButton label="Try again" kind="secondary" onPress={() => { const retry = detailError.retry; setDetailError(null); retry(); }}/></> : null}
+      {facility ? <>
+        <Text style={styles.rowTitle}>{facility.status === 'open' ? 'Open' : 'Closed'} · {facility.type.replace(/_/g, ' ')}</Text>
+        <LargeHeading>Availability</LargeHeading>
+        {range ? <Text style={styles.body}>{wib(range.start, true)}–{wib(range.end)} WIB</Text>
+          : <Text style={styles.body}>Set the event date and time to check availability.</Text>}
+        {slotsOp.busy ? <Loading/> : null}
+        {slotError ? <><Text style={styles.body}>{slotError.message}</Text>
+          <ActionButton label="Retry availability" kind="secondary" onPress={() => { const retry = slotError.retry; setSlotError(null); retry(); }}/></> : null}
+        {availability ? <>
+          {availability.data ? <>
+            <Text style={styles.rowTitle}>{slots.filter(slot => slot.status === 'available').length} of {slots.length} slots available</Text>
+            {!slots.length ? <Text style={styles.body}>No complete one-hour slots returned for this schedule.</Text> : null}
+            {units.map(unit => <View key={unit} style={styles.unit}>
+              <Text style={styles.unitTitle}>Unit ID: {unit}</Text>
+              {slots.filter(slot => slot.unit_id === unit).sort((a, b) => Date.parse(a.start) - Date.parse(b.start)).map((slot, i) =>
+                <View key={`${slot.start}|${i}`} style={styles.slotRow}>
+                  <Text style={[styles.body, styles.flex]}>{wib(slot.start)}–{wib(slot.end)}{slot.remaining_capacity === null ? '' : ` · ${slot.remaining_capacity} left`}</Text>
+                  <Text style={[styles.slotStatus, slot.status === 'available' && styles.available]}>{slot.status === 'available' ? 'Available' : slot.status === 'full' ? 'Full' : 'Closed'}</Text>
+                </View>)}
+            </View>)}
+            <Text style={styles.credit}>CourtSlot · Updated {wib(availability.data.updated_at, true)} WIB{availability.cached ? ' · Cached' : ''}</Text>
+          </> : <Text style={styles.body}>{contextMessage(availability)}</Text>}
+        </> : null}
+      </> : null}
+    </ScrollView>
+    {facility ? <View style={styles.facilityFooter}>
+      <Text style={styles.body}>Reference only. Reserve through CourtSlot.</Text>
+      <ActionButton label="Use this facility" disabled={facility.status !== 'open'} onPress={() => onSelect(facility)}/>
+    </View> : null}
+  </View>;
+}
+function FacilityPicker({ token, range, initialId, onSelect, onClose }: {
+  token: string; range: Window | null; initialId: string | null; onSelect(facility: Facility): void; onClose(): void;
+}) {
   const [type, setType] = useState('');
   const [options, setOptions] = useState(false);
   const [items, setItems] = useState<Facility[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [selected, setSelected] = useState<Facility | null>(null);
-  const [availability, setAvailability] = useState<ContextResult<Availability> | null>(null);
-  const [expanded, setExpanded] = useState(false);
-  const op = useOperation(fail);
+  const [selectedId, setSelectedId] = useState<string | null>(initialId);
+  const [failure, setFailure] = useState<Failure | null>(null);
+  const op = useOperation(setFailure);
   const search = (nextType: string, more = false) => {
-    if (!more) { setItems([]); setCursor(null); setLoaded(false); setSelected(null); setAvailability(null); }
+    if (!more) { setItems([]); setCursor(null); setLoaded(false); }
+    setFailure(null);
     const nextCursor = more ? cursor ?? undefined : undefined;
     void op.run(() => findFacilities({ type: nextType, cursor: nextCursor }, token), result => {
       const data = result.data;
@@ -149,46 +205,29 @@ function FacilityPicker({ token, range, initialId, onSelect, fail }: { token: st
       setCursor(data.next_cursor); setLoaded(true);
     });
   };
-  const inspect = (id: string) => {
-    setSelected(null); setAvailability(null); setExpanded(false);
-    void op.run(() => getFacility(id, token), result => setSelected(result.data));
-  };
-  useEffect(() => { if (initialId) inspect(initialId); else search(''); }, []);
-  const check = () => {
-    if (!selected || !range) return;
-    setAvailability(null); setExpanded(false);
-    void op.run(() => getAvailability(selected.id, range, token), setAvailability);
-  };
-  const slots = availability?.data?.slots ?? [];
-  return <>
+  useEffect(() => { if (!initialId) search(''); }, []);
+  const browse = () => { setSelectedId(null); if (!loaded && !op.busy) search(type); };
+  if (selectedId) return <FacilityDetails key={selectedId} id={selectedId} token={token} range={range} onSelect={onSelect} onBack={browse}/>;
+  return <View style={[styles.flex, styles.group]}>
+    <BrandHeader title="Choose a facility" subtitle="CourtSlot" onBack={onClose}/>
     <FieldChoice label="Facility type" value={facilityTypes.find(item => item.value === type)?.label ?? 'All facilities'} disabled={op.busy}
-      onPress={() => setOptions(value => !value)}/>
-    {options ? <View style={styles.group}>{facilityTypes.map(item => <Row key={item.value} title={item.label} description="Filter CourtSlot facilities"
-      selected={type === item.value} onPress={() => { setType(item.value); setOptions(false); search(item.value); }}/>)}</View> : null}
-    <View style={styles.group}>
+      onPress={() => setOptions(true)}/>
+    {options ? <PlanningSheet title="Facility type" onClose={() => setOptions(false)}>
+      {facilityTypes.map(item => <SheetOption key={item.value} title={item.label} selected={type === item.value}
+        onPress={() => { setOptions(false); if (type !== item.value) { setType(item.value); search(item.value); } }}/>) }
+    </PlanningSheet> : null}
+    <LargeHeading>Facilities</LargeHeading>
+    <ScrollView style={styles.flex} contentContainerStyle={styles.detailContent} keyboardShouldPersistTaps="handled">
       {op.busy ? <Loading/> : null}
-      {loaded && !items.length ? <Row title="No facilities found" description="Try another facility type, or enter a manual venue."/> : null}
-      {!loaded && selected && !op.busy ? <ActionButton label="Browse other facilities" kind="secondary" onPress={() => search(type)}/> : null}
-      {items.filter(item => item.id !== selected?.id).map(item => <Row key={item.id} title={item.name} description={`${item.address}\n${item.status === 'open' ? 'Open' : 'Closed'} · ${item.type.replace(/_/g, ' ')}`}
-        selected={selected?.id === item.id} disabled={op.busy} onPress={() => inspect(item.id)}/>)}
+      {failure ? <><Text style={styles.body}>{failure.message}</Text>
+        <ActionButton label="Try again" kind="secondary" onPress={() => { const retry = failure.retry; setFailure(null); retry(); }}/></> : null}
+      {loaded && !items.length ? <Text style={styles.body}>No facilities found.</Text> : null}
+      {items.map(item => <SheetOption key={item.id} title={item.name}
+        description={`${item.address}\n${item.status === 'open' ? 'Open' : 'Closed'} · ${item.type.replace(/_/g, ' ')}`}
+        onPress={() => setSelectedId(item.id)}/>)}
       {cursor ? <ActionButton label="Load more facilities" kind="secondary" disabled={op.busy} onPress={() => search(type, true)}/> : null}
-      {selected ? <>
-        <Row title={selected.name} description={`${selected.address}\n${selected.status === 'open' ? 'Open' : 'Closed'} · ${selected.type.replace(/_/g, ' ')}\nUpdated ${wib(selected.updated_at, true)} WIB${selected.location ? '' : ' · Location coordinates unavailable'}`}/>
-        <Row title="Available slots" description={range ? 'Live availability is provided by CourtSlot · Tap to check' : 'Choose the event date and time first.'}
-          onPress={range ? check : undefined} disabled={op.busy}/>
-        {availability?.data ? <>
-          <Text style={styles.caption}>{slots.filter(slot => slot.status === 'available').length} available of {slots.length} returned slots · Updated {wib(availability.data.updated_at, true)} WIB{availability.cached ? ' · Cached' : ''}</Text>
-          {!slots.length ? <Text style={styles.caption}>No complete one-hour slots returned for this schedule.</Text> : null}
-          {(expanded ? slots : slots.slice(0, 6)).map((slot, i) => <Row key={`${slot.unit_id}|${slot.start}|${i}`} title={`${wib(slot.start, true)}–${wib(slot.end)} WIB`}
-            description={`${slot.unit_id} · ${slot.status}${slot.remaining_capacity === null ? '' : ` · ${slot.remaining_capacity} remaining`}`}/>)}
-          {slots.length > 6 ? <ActionButton label={expanded ? 'Show fewer slots' : 'Show all slots'} kind="secondary" onPress={() => setExpanded(value => !value)}/> : null}
-          <Text style={styles.caption}>Returned slots do not confirm availability for the entire event.</Text>
-        </> : null}
-      </> : <Row title="Available slots" description="Select a facility to check its availability."/>}
-    </View>
-    <Notice title="Important information" tint="blue">Available slots do not guarantee a booking. Complete reservations through CourtSlot.</Notice>
-    <ActionButton label="Use as reference" disabled={!selected || selected.status !== 'open' || op.busy} onPress={() => { if (selected?.status === 'open') onSelect(selected); }}/>
-  </>;
+    </ScrollView>
+  </View>;
 }
 function AerivaAdvisory({ form, point, range, token, onBack, fail }: {
   form: EventForm; point: Coordinates; range: Window; token: string; onBack(): void; fail: Fail;
@@ -227,7 +266,6 @@ function AerivaAdvisory({ form, point, range, token, onBack, fail }: {
         {wib(advice.data.recommended_period.start, true)}–{wib(advice.data.recommended_period.end)} WIB · {cautionLabels[advice.data.recommended_period.caution_level]}.
         {'\n'}{advice.data.reasons.join(' · ')}{'\n'}Your schedule has not changed.
       </Notice> : <Text style={styles.body}>{contextMessage(advice)}</Text> : null}
-      <View style={styles.badge}><Text style={styles.badgeText}>Data eksternal</Text></View>
       <Text style={styles.caption}>Environmental guidance is informational, not a guarantee of safe conditions.</Text>
       {!form.facilityId ? <Attribution/> : null}
     </View>
@@ -254,16 +292,12 @@ export function VenuePlanning({ form, token, onChange, disabled = false }: {
   return <View style={styles.group}>
     {!form.facilityId && !point ? <LocationLookup key={`${token}|${form.location}`} query={form.location} token={token} disabled={disabled || !token}
       onSelect={(label, coordinates) => onChange(applyResolvedVenue(form, label, coordinates))} fail={setFailure} onBusy={setGeocodingBusy}/> : null}
-    {form.facilityId ? <Text style={styles.caption}>CourtSlot reference linked · Edit the location to remove it.</Text> : point ? <>
-      <Text style={styles.caption}>Location linked for environmental guidance.</Text><Attribution/>
-    </> : null}
+    {!form.facilityId && point ? <Attribution/> : null}
     <ActionButton label={form.facilityId ? 'Change CourtSlot facility' : 'Choose from CourtSlot'} kind="secondary"
       disabled={disabled || !token || geocodingBusy} onPress={() => { Keyboard.dismiss(); setScreen('facility'); }}/>
-    {form.facilityId ? <Text style={styles.caption}>Open the facility to check availability.</Text> : null}
     {point ? <>
       <FieldChoice label="Venue type" value={venueTypes.find(item => item.value === (form.venueType ?? 'unknown'))?.label ?? 'Not specified'}
         disabled={disabled} onPress={() => { Keyboard.dismiss(); setShowTypes(true); }}/>
-      <Text style={styles.caption}>Choose whether the activity takes place indoors, outdoors or both.</Text>
       {showTypes && !disabled ? <PlanningSheet title="Venue type" onClose={() => setShowTypes(false)}>
         {venueTypes.map(item => <SheetOption key={item.value} title={item.label} selected={item.value === (form.venueType ?? 'unknown')}
           onPress={() => { onChange({ ...form, venueType: item.value }); setShowTypes(false); }}/>) }
@@ -271,14 +305,13 @@ export function VenuePlanning({ form, token, onChange, disabled = false }: {
     </> : null}
     <ActionButton label="Environmental conditions" kind="secondary" disabled={disabled || !token || !ready}
       onPress={() => { Keyboard.dismiss(); setScreen('advisory'); }}/>
-    <Text style={styles.caption}>{form.venueType === 'indoor' ? 'Outdoor advisory is not applicable to indoor venues.' : ready ? 'View Aeriva weather and air quality guidance.' : 'Confirm a location and future schedule to view guidance.'}</Text>
+    {!ready ? <Text style={styles.caption}>{form.venueType === 'indoor' ? 'Not applicable indoors.' : 'Confirm a location and future schedule first.'}</Text> : null}
     <Modal visible={screen !== null || failure !== null} animationType="slide" presentationStyle="fullScreen" onRequestClose={close}>
-      <OrganizerShell>
-        {screen ? <View style={[styles.screenContent, failure && styles.hidden]}>
-          <BrandHeader title={screen === 'facility' ? 'Choose a facility' : 'Environmental conditions'}
-            subtitle={screen === 'facility' ? 'Venue and slot references from CourtSlot.' : 'Weather advisory for the event location and time.'} onBack={close}/>
-          {screen === 'facility' ? <FacilityPicker token={token} range={range} initialId={form.facilityId} onSelect={select} fail={setFailure}/>
-            : point && range ? <AerivaAdvisory form={form} point={point} range={range} token={token} onBack={close} fail={setFailure}/> : null}
+      <OrganizerShell scroll={screen !== 'facility'}>
+        {screen === 'facility' ? <FacilityPicker token={token} range={range} initialId={form.facilityId} onSelect={select} onClose={close}/> : null}
+        {screen === 'advisory' ? <View style={[styles.screenContent, failure && styles.hidden]}>
+          <BrandHeader title="Environmental conditions" subtitle="Weather and air quality" onBack={close}/>
+          {point && range ? <AerivaAdvisory form={form} point={point} range={range} token={token} onBack={close} fail={setFailure}/> : null}
         </View> : null}
         {failure ? <View style={styles.screenContent}>
           <BrandHeader title="Information unavailable" subtitle="Your activity can still be managed." onBack={close}/>
@@ -290,6 +323,12 @@ export function VenuePlanning({ form, token, onChange, disabled = false }: {
   </View>;
 }
 const styles = StyleSheet.create({
+  detailContent: { gap: 12, paddingBottom: 16 },
+  facilityFooter: { gap: 10, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.muted },
+  unit: { borderRadius: 16, borderWidth: 1, borderColor: theme.border, padding: 14, backgroundColor: theme.surface, gap: 10 },
+  unitTitle: { fontFamily: theme.fontBold, color: theme.ink, fontSize: 15 },
+  slotRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  slotStatus: { color: theme.ink, fontFamily: theme.fontBold, fontSize: 13 }, available: { color: theme.blue },
   group: { gap: 10 }, screenContent: { gap: 15 }, hidden: { display: 'none' },
   row: { borderWidth: 1, borderColor: theme.border, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, minHeight: 62, backgroundColor: theme.surface, gap: 5 },
   field: { borderWidth: 1, borderColor: theme.border, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, minHeight: 66, backgroundColor: theme.surface, gap: 7 },
@@ -302,8 +341,6 @@ const styles = StyleSheet.create({
   cardTitle: { fontFamily: theme.fontBold, color: theme.ink, fontSize: 17, lineHeight: 21, includeFontPadding: false },
   body: { fontFamily: theme.fontRegular, color: theme.muted, fontSize: 13, lineHeight: 16, includeFontPadding: false },
   forecast: { borderWidth: 1, borderColor: theme.border, borderRadius: 16, padding: 16, gap: 15, backgroundColor: theme.surface },
-  badge: { alignSelf: 'flex-start', backgroundColor: theme.paleBlue, borderWidth: 1, borderColor: theme.border, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6 },
-  badgeText: { fontFamily: theme.fontBold, color: theme.blue, fontSize: 11, lineHeight: 13, width: 58, includeFontPadding: false },
   selected: { backgroundColor: theme.paleBlue }, yellow: { backgroundColor: theme.yellow }, pressed: { opacity: 0.75 },
   fieldRow: { flexDirection: 'row', alignItems: 'center', gap: 8 }, fieldDisabled: { opacity: 0.6 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.42)', justifyContent: 'flex-end' },

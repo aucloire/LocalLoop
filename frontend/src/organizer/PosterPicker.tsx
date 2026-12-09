@@ -7,8 +7,8 @@ import { EventPosterImage } from '../ui/EventPosterImage';
 import type { PosterCrop } from './posterApi';
 
 const bound = (v: number) => Math.max(1, Math.min(2, Math.round(v * 10) / 10));
-export function PosterPicker({ uri, posterFile, eventId, token, crop, onPick, onRemove, onCrop }: {
-  uri: string | null; posterFile: string | null; eventId: number | null; token: string;
+export function PosterPicker({ uri, posterFile, eventId, token, publicPoster = false, crop, onPick, onRemove, onCrop }: {
+  uri: string | null; posterFile: string | null; eventId: number | null; token: string; publicPoster?: boolean;
   crop: PosterCrop; onPick(uri: string): void; onRemove(): void; onCrop(crop: PosterCrop): void;
 }) {
   const select = async () => {
@@ -28,9 +28,9 @@ export function PosterPicker({ uri, posterFile, eventId, token, crop, onPick, on
     {chosen ? <>
       <View style={styles.preview}>
         <EventPosterImage uri={uri} file={posterFile} eventId={eventId ?? undefined}
-          token={!uri ? token : undefined} crop={crop} onCrop={onCrop}/>
+          token={!uri && !publicPoster ? token : undefined} crop={crop} onCrop={onCrop}/>
       </View>
-      <Text style={styles.help}>Explore card preview · Drag to move the crop, even at 1× zoom.</Text>
+      <Text style={styles.help}>Drag to adjust the crop.</Text>
       <View style={styles.zoom}>
         <Text style={styles.zoomLabel}>Zoom: {crop.zoom.toFixed(1)}×</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Zoom out" disabled={crop.zoom <= 1}

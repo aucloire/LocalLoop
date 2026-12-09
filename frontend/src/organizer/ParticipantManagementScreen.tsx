@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { theme } from '../theme';
 import { getEventParticipants, getOrganizerEvent, getParticipationSummary, organizerError,
   type OrganizerEvent, type ParticipantRosterItem, type ParticipationSummary } from './api';
-import { ErrorNotice, Header, Loading, OrganizerShell } from './Components';
+import { ErrorNotice, Header, LargeHeading, Loading, OrganizerShell } from './Components';
 
 type Filter = 'confirmed' | 'waitlisted' | 'cancelled' | 'all';
 const tabs: { key: Filter; label: string }[] = [
@@ -46,12 +46,12 @@ export function ParticipantManagementScreen({ id }: { id: number }) {
         </Pressable>)}</View>
       </View>
       <ErrorNotice message={error} retry={() => void load()} />
+      <LargeHeading>Participant list</LargeHeading>
       <View style={styles.cards}>{visible.length ? visible.map(person => <View key={person.registration_id} style={styles.row}>
         <Text style={styles.name}>{person.full_name?.trim() || `Participant #${person.registration_id}`}</Text>
         <Text style={styles.hint}>{person.status === 'confirmed' ? 'Confirmed' : person.status === 'waitlisted' ? 'Waitlisted' : 'Cancelled'} · Registration #{person.registration_id}</Text>
         {person.status === 'confirmed' ? <Text style={styles.hint}>Attendance: {person.checked_in_at ? 'Checked in' : person.reconfirmation_intent?.replace('_', ' ') || 'Not yet reconfirmed'}</Text> : null}
       </View>) : <Text style={styles.hint}>No participants in this category.</Text>}</View>
-      <Text style={styles.hint}>Check-in is available from the separate Check-in screen in Manage event.</Text>
     </>}
   </OrganizerShell>;
 }
