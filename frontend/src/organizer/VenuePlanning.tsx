@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Keyboard, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { contextError, contextMessage, findFacilities, getAvailability, getFacility, getPlanningAssessment,
   getPlanningRecommendation, searchLocation, type Assessment, type Availability, type ContextResult, type Coordinates,
   type Facility, type GeocodedPlaces, type Recommendation, type Window } from '../api/context';
@@ -58,7 +60,45 @@ function Row({ title, description, onPress, disabled, selected }: {
 }
 function FieldChoice({ label, value, onPress, disabled }: { label: string; value: string; onPress(): void; disabled?: boolean }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} disabled={disabled} onPress={onPress}
-    style={({ pressed }) => [styles.field, pressed && styles.pressed]}><Text style={styles.fieldLabel}>{label}</Text><Text style={styles.fieldValue}>{value}</Text></Pressable>;
+    accessibilityState={{ disabled }} style={({ pressed }) => [styles.field, pressed && styles.pressed, disabled && styles.fieldDisabled]}>
+      <Text style={styles.fieldLabel}>{label}</Text>
+      <View style={styles.fieldRow}><Text style={[styles.fieldValue, styles.flex]}>{value}</Text>
+        <Ionicons name="chevron-down" size={19} color={disabled ? theme.muted : theme.blue}/></View>
+    </Pressable>;
+}
+function PlanningSheet({ title, subtitle, onClose, children }: {
+  title: string; subtitle?: string; onClose(): void; children: ReactNode;
+}) {
+  const insets = useSafeAreaInsets();
+  return <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+    <View style={styles.backdrop}>
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel={`Close ${title}`}/>
+      <View style={[styles.sheet, { paddingBottom: Math.max(16, insets.bottom) }]} accessibilityViewIsModal>
+        <View style={styles.handle}/>
+        <View style={styles.sheetHeading}><Text style={[styles.sheetTitle, styles.flex]}>{title}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.closeButton}>
+            <Ionicons name="close" size={22} color={theme.blue}/>
+          </Pressable>
+        </View>
+        {subtitle ? <Text style={styles.caption}>{subtitle}</Text> : null}
+        <ScrollView style={styles.sheetList} contentContainerStyle={styles.sheetContent} keyboardShouldPersistTaps="handled">
+          {children}
+        </ScrollView>
+      </View>
+    </View>
+  </Modal>;
+}
+function SheetOption({ title, description, selected, onPress }: {
+  title: string; description?: string; selected?: boolean; onPress(): void;
+}) {
+  return <Pressable accessibilityRole="button" accessibilityState={selected === undefined ? undefined : { selected }}
+    onPress={onPress} style={({ pressed }) => [styles.option, selected && styles.selected, pressed && styles.pressed]}>
+    {selected === undefined ? <Ionicons name="location-outline" size={20} color={theme.blue}/> : null}
+    <View style={[styles.flex, styles.optionText]}><Text style={styles.optionTitle}>{title}</Text>
+      {description ? <Text style={styles.caption}>{description}</Text> : null}</View>
+    {selected === undefined ? <Ionicons name="chevron-forward" size={18} color={theme.blue}/>
+      : selected ? <Ionicons name="checkmark" size={19} color={theme.blue}/> : null}
+  </Pressable>;
 }
 function Notice({ title, children, tint = 'white', large = false }: { title: string; children: ReactNode; tint?: 'white' | 'blue' | 'yellow'; large?: boolean }) {
   return <View style={[styles.notice, tint === 'blue' && styles.selected, tint === 'yellow' && styles.yellow]}>
@@ -67,7 +107,7 @@ function Notice({ title, children, tint = 'white', large = false }: { title: str
 }
 function Attribution({ entries = attribution }: { entries?: typeof attribution }) {
   return <View style={styles.attribution}>{entries.map(item => <Pressable key={item.url} accessibilityRole="link"
-    onPress={() => { void Linking.openURL(item.url).catch(() => undefined); }}><Text style={styles.link}>{item.label}</Text></Pressable>)}</View>;
+    onPress={() => { void Linking.openURL(item.url).catch(() => undefined); }}><Text style={styles.credit}>{item.label}</Text></Pressable>)}</View>;
 }
 function LocationLookup({ query, token, disabled, onSelect, fail, onBusy }: {
   query: string; token: string; disabled: boolean; onSelect(label: string, point: Coordinates): void; fail: Fail; onBusy(value: boolean): void;
@@ -75,20 +115,19 @@ function LocationLookup({ query, token, disabled, onSelect, fail, onBusy }: {
   const [result, setResult] = useState<GeocodedPlaces | null>(null);
   const op = useOperation(fail);
   useEffect(() => { onBusy(op.busy); return () => onBusy(false); }, [op.busy, onBusy]);
-  const search = () => { setResult(null); void op.run(() => searchLocation(query, token), value => setResult(value.data)); };
-  return <View style={styles.group}>
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled: disabled || op.busy || query.trim().length < 3, busy: op.busy }}
-      disabled={disabled || op.busy || query.trim().length < 3} onPress={search} style={styles.linkTouch}>
-      <Text style={[styles.link, query.trim().length < 3 && styles.muted]}>{op.busy ? 'Searching location…' : 'Find this address'}</Text>
-    </Pressable>
-    {result ? <>
-      {!result.items.length ? <Text style={styles.caption}>No matching venue or street found. Try adding the city or keep your manual location.</Text> : null}
-      {result.items.map(item => <Row key={`${item.label}|${item.lat}|${item.lon}`} title={item.label}
-        description={item.result_type === 'street' ? 'Approximate street location' : 'Select if this matches your event venue'} disabled={disabled}
+  const search = () => { Keyboard.dismiss(); setResult(null); void op.run(() => searchLocation(query, token), value => setResult(value.data)); };
+  return <>
+    <ActionButton label="Find this address" kind="secondary" busy={op.busy}
+      disabled={disabled || query.trim().length < 3} onPress={search}/>
+    {result && !disabled ? <PlanningSheet title="Select a location" subtitle="Choose the matching venue or keep the address you entered." onClose={() => setResult(null)}>
+      {!result.items.length ? <Text style={styles.body}>No matching venue or street found. Try adding the city or keep your manual location.</Text> : null}
+      {result.items.map(item => <SheetOption key={`${item.label}|${item.lat}|${item.lon}`} title={item.label}
+        description={item.result_type === 'street' ? 'Approximate street location' : 'Venue or building'}
         onPress={() => { setResult(null); onSelect(item.label, item); }}/>) }
       <Attribution entries={result.attribution}/>
-    </> : null}
-  </View>;
+      <ActionButton label="Keep entered address" kind="secondary" onPress={() => setResult(null)}/>
+    </PlanningSheet> : null}
+  </>;
 }
 function FacilityPicker({ token, range, initialId, onSelect, fail }: { token: string; range: Window | null; initialId: string | null; onSelect(facility: Facility): void; fail: Fail }) {
   const [type, setType] = useState('');
@@ -218,16 +257,21 @@ export function VenuePlanning({ form, token, onChange, disabled = false }: {
     {form.facilityId ? <Text style={styles.caption}>CourtSlot reference linked · Edit the location to remove it.</Text> : point ? <>
       <Text style={styles.caption}>Location linked for environmental guidance.</Text><Attribution/>
     </> : null}
-    <Pressable accessibilityRole="button" disabled={disabled || !token || geocodingBusy} onPress={() => setScreen('facility')} style={styles.linkTouch}>
-      <Text style={styles.link}>{form.facilityId ? 'Change CourtSlot facility / check availability' : 'Choose from CourtSlot'}</Text>
-    </Pressable>
+    <ActionButton label={form.facilityId ? 'Change CourtSlot facility' : 'Choose from CourtSlot'} kind="secondary"
+      disabled={disabled || !token || geocodingBusy} onPress={() => { Keyboard.dismiss(); setScreen('facility'); }}/>
+    {form.facilityId ? <Text style={styles.caption}>Open the facility to check availability.</Text> : null}
     {point ? <>
-      <FieldChoice label="Venue type" value={venueTypes.find(item => item.value === (form.venueType ?? 'unknown'))?.label ?? 'Not specified'} disabled={disabled} onPress={() => setShowTypes(v => !v)}/>
-      {showTypes ? <View style={styles.group}>{venueTypes.map(item => <Row key={item.value} title={item.label} description="Venue classification"
-        selected={item.value === (form.venueType ?? 'unknown')} disabled={disabled} onPress={() => { onChange({ ...form, venueType: item.value }); setShowTypes(false); }}/>)}</View> : null}
+      <FieldChoice label="Venue type" value={venueTypes.find(item => item.value === (form.venueType ?? 'unknown'))?.label ?? 'Not specified'}
+        disabled={disabled} onPress={() => { Keyboard.dismiss(); setShowTypes(true); }}/>
+      <Text style={styles.caption}>Choose whether the activity takes place indoors, outdoors or both.</Text>
+      {showTypes && !disabled ? <PlanningSheet title="Venue type" onClose={() => setShowTypes(false)}>
+        {venueTypes.map(item => <SheetOption key={item.value} title={item.label} selected={item.value === (form.venueType ?? 'unknown')}
+          onPress={() => { onChange({ ...form, venueType: item.value }); setShowTypes(false); }}/>) }
+      </PlanningSheet> : null}
     </> : null}
-    <Row title="Environmental conditions" description={form.venueType === 'indoor' ? 'Outdoor advisory is not applicable to indoor venues.' : ready ? 'View Aeriva advisory' : 'Confirm a location and future schedule to view guidance.'}
-      disabled={disabled || !token || !ready} onPress={() => setScreen('advisory')}/>
+    <ActionButton label="Environmental conditions" kind="secondary" disabled={disabled || !token || !ready}
+      onPress={() => { Keyboard.dismiss(); setScreen('advisory'); }}/>
+    <Text style={styles.caption}>{form.venueType === 'indoor' ? 'Outdoor advisory is not applicable to indoor venues.' : ready ? 'View Aeriva weather and air quality guidance.' : 'Confirm a location and future schedule to view guidance.'}</Text>
     <Modal visible={screen !== null || failure !== null} animationType="slide" presentationStyle="fullScreen" onRequestClose={close}>
       <OrganizerShell>
         {screen ? <View style={[styles.screenContent, failure && styles.hidden]}>
@@ -238,9 +282,8 @@ export function VenuePlanning({ form, token, onChange, disabled = false }: {
         </View> : null}
         {failure ? <View style={styles.screenContent}>
           <BrandHeader title="Information unavailable" subtitle="Your activity can still be managed." onBack={close}/>
-          <Notice title="Partner service unavailable" tint="yellow" large>{failure.message}{'\n'}Participant registrations remain unchanged.</Notice>
+          <Notice title="External information unavailable" tint="yellow" large>{failure.message}{'\n'}Use the back button to return to the event form.</Notice>
           <ActionButton label="Try again" onPress={() => { const retry = failure.retry; setFailure(null); retry(); }}/>
-          <Row title="Continue without external data" description="Return to event form" onPress={close}/>
         </View> : null}
       </OrganizerShell>
     </Modal>
@@ -262,7 +305,18 @@ const styles = StyleSheet.create({
   badge: { alignSelf: 'flex-start', backgroundColor: theme.paleBlue, borderWidth: 1, borderColor: theme.border, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6 },
   badgeText: { fontFamily: theme.fontBold, color: theme.blue, fontSize: 11, lineHeight: 13, width: 58, includeFontPadding: false },
   selected: { backgroundColor: theme.paleBlue }, yellow: { backgroundColor: theme.yellow }, pressed: { opacity: 0.75 },
-  link: { fontFamily: theme.fontBold, color: theme.blue, fontSize: 12, lineHeight: 18, textDecorationLine: 'underline' },
-  linkTouch: { minHeight: 32, justifyContent: 'center' }, muted: { color: theme.muted },
-  attribution: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, reading: { flexDirection: 'row', gap: 8 }, flex: { flex: 1 },
+  fieldRow: { flexDirection: 'row', alignItems: 'center', gap: 8 }, fieldDisabled: { opacity: 0.6 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.42)', justifyContent: 'flex-end' },
+  sheet: { backgroundColor: theme.cream, borderTopLeftRadius: theme.screenRadius, borderTopRightRadius: theme.screenRadius,
+    paddingHorizontal: theme.horizontalPadding, paddingTop: 12, maxHeight: '80%', gap: 12 },
+  handle: { height: 4, width: 38, borderRadius: 4, backgroundColor: '#B7C5CD', alignSelf: 'center' },
+  sheetHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  sheetTitle: { fontFamily: theme.fontBold, fontSize: 20, color: theme.ink },
+  closeButton: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+  sheetList: { flexGrow: 0 }, sheetContent: { gap: 8, paddingBottom: 10 },
+  option: { minHeight: 48, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#B7C5CD',
+    paddingHorizontal: 8, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  optionText: { gap: 4 }, optionTitle: { fontFamily: theme.fontRegular, fontSize: 14, color: theme.ink },
+  credit: { fontFamily: theme.fontRegular, color: theme.muted, fontSize: 10, lineHeight: 15 },
+  attribution: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 6, rowGap: 2 }, reading: { flexDirection: 'row', gap: 8 }, flex: { flex: 1 },
 });

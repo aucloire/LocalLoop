@@ -97,6 +97,14 @@ test('manual location edit, manual coordinate edit and online format detach stal
   assert.equal(toEventPayload(updateFormField(selectedForm, 'format', 'online')).courtslot_facility_id, null);
   assert.equal(venuePayload(updateFormField(selectedForm, 'format', 'online')).latitude, null);
 });
+test('clearing a selected venue detaches all location metadata without changing the schedule', () => {
+  const cleared = updateFormField(selectedForm, 'location', '');
+  assert.deepEqual(venuePayload(cleared), { location: null, latitude: null, longitude: null, venue_type: null, courtslot_facility_id: null });
+  assert.equal(cleared.day, selectedForm.day);
+  assert.equal(cleared.startTime, selectedForm.startTime);
+  assert.equal(cleared.title, selectedForm.title);
+  assert.match(validateForm(cleared, 2, '2026-12-08'), /enter a location/i);
+});
 test('coordinates require a valid complete pair and preserve zero', () => {
   assert.deepEqual(parseCoordinates('0', '0'), { lat: 0, lon: 0 });
   assert.equal(parseCoordinates('', ''), null);

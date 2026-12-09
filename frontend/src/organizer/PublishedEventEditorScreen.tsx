@@ -105,7 +105,7 @@ export function PublishedEventEditorScreen({ id }: { id: number }) {
       <DateTimePicker label="Start time" mode="time" placeholder="Select a time" value={form.startTime} onChange={v => update('startTime', v)}/>
       <DateTimePicker label="End time" mode="time" placeholder="Select a time" value={form.endTime} onChange={v => update('endTime', v)}/>
       <LabeledField label={form.format === 'online' ? 'Meeting link' : 'Location / Venue'}
-        placeholder="Enter a venue or meeting link" value={form.location} onChangeText={v => update('location', v)} maxLength={240}/>
+        placeholder="Enter a venue or meeting link" value={form.location} onChangeText={v => update('location', v)} maxLength={240} clearable editable={!saving}/>
       {form.format === 'in_person' ? <VenuePlanning form={form} token={token} disabled={saving}
         onChange={value => { setForm(value); setError(null); }}/> : null}
       <Text style={organizerStyles.helper}>Capacity, waitlist and registration settings cannot be changed after publishing.</Text>
