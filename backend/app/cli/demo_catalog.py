@@ -68,18 +68,18 @@ PUBLIC = (
     Listing('kickfest26', 'KICKFEST REDISCOVER XVII', '2026-12-11', '2026-12-13', 'Laswi Heritage, Bandung', 'Arts & Culture', 3, 'mixed', 'Independent clothing, music and local creative brands.', 'https://ticket.bochihub.com/events/kickfest-2026-mxef53ba', '09:00', '21:00', True, False),
     Listing('hakordia26', 'HAKORDIA BEDAS RUN 2026', '2026-12-12', '2026-12-12', 'Dome Bale Rame, Soreang, Bandung', 'Sports', 0, 'outdoor', 'Community run and walk promoting anti-corruption awareness.', 'https://hakordiabedasrun.bandungkab.go.id/', '06:00', '10:00'),
     Listing('ks26', 'KS Fun Run 2026', '2026-12-12', '2026-12-12', 'Kiara Artha Park, Bandung', 'Sports', 0, 'outdoor', 'Recreational five-kilometre running event.', 'https://bibrunner.com/races/ks-fun-run-2026', '06:00', '10:00'),
-    Listing('rencang26', 'RENCANG 2026: Utak Atik Otak', '2026-12-12', '2026-12-12', 'GKI Kebon Jati', 'Community', 7, 'unknown', 'Community gathering listed in the Bandung event calendar.', 'https://adaacara.id/bandung/2026-12/', '13:00', '15:00', True),
-    Listing('soegija26', 'Pemutaran Film Pilihan Karya Garin Nugroho: Soegija', '2026-12-18', '2026-12-18', 'Selasar Sunaryo Art Space', 'Arts & Culture', 3, 'unknown', 'Screening of the film Soegija.', 'https://adaacara.id/bandung/2026-12/', '18:30', '21:00', True),
-    Listing('jazz26', 'Jazz Aula Barat #10: Jazz Curiosity "The Sound of Inquiry"', '2026-12-19', '2026-12-19', 'Aula Barat ITB', 'Music', 3, 'indoor', 'Jazz concert at the ITB campus.', 'https://adaacara.id/bandung/2026-12/', '18:30', '21:00', True),
+    Listing('rencang26', 'RENCANG 2026: Utak Atik Otak', '2026-12-12', '2026-12-12', 'GKI Kebon Jati', 'Community', 7, 'unknown', 'Community gathering listed in the Bandung event calendar.', 'https://adaacara.id/e/rencang-2026-utak-atik-otak-bandung-2026-12-12/', '13:00', '16:30', True, True),
+    Listing('soegija26', 'Pemutaran Film Pilihan Karya Garin Nugroho: Soegija', '2026-12-18', '2026-12-18', 'Selasar Sunaryo Art Space', 'Arts & Culture', 3, 'unknown', 'Screening of the film Soegija.', 'https://adaacara.id/e/pemutaran-film-pilihan-karya-garin-nugroho-bandung-2026-12-18/', '18:30', '21:00', True, True),
+    Listing('jazz26', 'Jazz Aula Barat #10: Jazz Curiosity "The Sound of Inquiry"', '2026-12-19', '2026-12-19', 'Aula Barat ITB', 'Music', 3, 'indoor', 'Jazz concert at the ITB campus.', 'https://www.itbpress.id/product/tiket-jazz-aula-barat-itb/', '19:00', '22:20', True, False),
     Listing('pine26', 'Pine Run Orchid Forest 2026', '2026-12-20', '2026-12-20', 'Orchid Forest Cikole, Lembang', 'Outdoors', 5, 'outdoor', 'Trail running among the pine forest landscape.', 'https://pinerunorchidforest2026.com/', '06:00', '12:00'),
-    Listing('ny26', "NEW YEAR'S EVE CELEBRATION 2027: TROPICAL GLOW", '2026-12-31', '2027-01-01', 'Summarecon Mall Bandung', 'Social', 7, 'mixed', 'New Year celebration listed at the mall.', 'https://adaacara.id/bandung/2026-12/', '19:00', '01:00'),
-    Listing('kokaki27', 'KOKAKI 2027', '2027-01-11', '2027-01-13', 'Amphitheater UPI', 'Arts & Culture', 3, 'unknown', 'Theatre programme listed for January.', 'https://adaacara.id/bandung/', '14:00', '20:00', scenario='save'),
-    Listing('silent27', 'DO OR SILENT 3rd', '2027-01-16', '2027-01-17', 'Green Room, Bandung', 'Music', 3, 'unknown', 'Music event listed for January.', 'https://adaacara.id/bandung/', '15:00', '21:00', scenario='save'),
+    Listing('ny26', "NEW YEAR'S EVE CELEBRATION 2027: TROPICAL GLOW", '2026-12-31', '2027-01-01', 'Summarecon Mall Bandung', 'Social', 7, 'mixed', 'New Year celebration listed at the mall.', 'https://adaacara.id/e/new-year-eve-celebration-2027-tropical-bandung-2026-12-31/', '19:00', '01:00'),
+    Listing('kokaki27', 'KOKAKI 2027', '2027-01-11', '2027-01-13', 'Amphitheater UPI', 'Arts & Culture', 3, 'unknown', 'Theatre programme at the UPI amphitheater.', 'https://adaacara.id/e/kokaki-2027-bandung-2027-01-11/', '14:00', '20:00', scenario='save'),
+    Listing('silent27', 'DO OR SILENT 3rd', '2027-01-16', '2027-01-17', 'Green Room, Bandung', 'Music', 3, 'unknown', 'Anniversary music gathering at Green Room.', 'https://360exp.net/events/baa1857c-2ca1-495c-b608-99222c7b7647', '20:00', '03:00', True, True, scenario='save'),
     Listing('tahura27', 'Tahura Trail Running Race 2027', '2027-01-30', '2027-01-31', 'Taman Hutan Raya Ir. H. Djuanda, Bandung', 'Outdoors', 5, 'outdoor', 'Two-day trail race with several distances and separate starts.', 'https://trailruntahura.com/', '05:30', '17:00', True, scenario='save'),
     Listing('malabar27', 'Malabar Trail Run 2027', '2027-04-18', '2027-04-18', 'Gunung Puntang, Kabupaten Bandung', 'Outdoors', 5, 'outdoor', 'Trail race in southern Bandung.', 'https://malabartrailrun.id/', '06:00', '17:00', scenario='save'),
     Listing('euphoria27', 'Euphoria Life Festival 2027', '2027-04-17', '2027-04-18', 'Bandung (specific venue not verified)', 'Music', 3, 'unknown', 'Music festival announced for Bandung; specific venue not verified.', 'https://snaptix.id/events/euphoria-life-festival-2027', '12:00', '22:00', scenario='save'),
     Listing('vibes27', 'Bandung Vibes Run 2027', '2027-05-02', '2027-05-02', 'Bandung (specific venue not verified)', 'Sports', 0, 'outdoor', 'Music-themed community run; check ticketing for venue updates.', 'https://tiketlari.com/tiket.aspx?ID=1006', '06:00', '10:00', scenario='save'),
-    Listing('tony27', 'TONY ANN ASIA TOUR 2027 - BANDUNG', '2027-06-03', '2027-06-03', 'Cornerstone Auditorium - Bandung', 'Music', 3, 'indoor', 'Live piano concert on the Asian tour.', 'https://megatix.co.id/events/tony-ann-bandung-2027?source=presenter', '19:00', '21:00', True, scenario='save'),
+    Listing('tony27', 'TONY ANN ASIA TOUR 2027 - BANDUNG', '2027-06-03', '2027-06-03', 'Cornerstone Auditorium - Bandung', 'Music', 3, 'indoor', 'Live piano concert on the Asian tour.', 'https://megatix.co.id/events/tony-ann-bandung-2027?source=presenter', '19:00', '21:00', False, scenario='save'),
     Listing('summarecon27', 'Summarecon Bandung Run Fest 2027', '2027-07-25', '2027-07-25', 'Summarecon Bandung', 'Sports', 0, 'outdoor', 'Future edition of the Bandung road race.', 'https://summareconbandungmarathon.com/', '05:00', '12:00', scenario='save'),
 )
 
@@ -99,17 +99,61 @@ def catalog(today: date) -> tuple[Listing, ...]:
         ('interview', 'Interview Practice Lab', 4, 'Networking', 6, 'indoor', 'closed'),
         ('reading', 'Weekend Reading Circle', 4, 'Education', 2, 'indoor', 'normal'),
         ('food', 'Community Recipe Exchange', 10, 'Food & Drink', 7, 'indoor', 'normal'),
-        ('cancel', 'Community Picnic (cancelled)', 12, 'Social', 7, 'outdoor', 'cancelled'),
+        ('cancel', 'Community Picnic', 12, 'Social', 7, 'outdoor', 'cancelled'),
         ('draftart', 'Printmaking Workshop', 20, 'Arts & Culture', 3, 'indoor', 'draft'),
         ('drafttech', 'Open Source Study Jam', 24, 'Technology', 1, 'indoor', 'draft'),
     )
+    descriptions = {
+        'coding': 'Practise testing mobile interfaces, spotting usability issues and writing clear bug reports in a guided hands-on session.',
+        'career': 'Bring a portfolio or work sample for peer feedback, discussion and ideas for presenting your experience.',
+        'garden': 'Exchange practical ideas for growing herbs and vegetables in small urban spaces and caring for shared green areas.',
+        'culture': 'Share Sundanese stories, oral traditions and personal memories in a relaxed community circle.',
+        'study': 'Explore ways to organise study sessions, share notes and build more sustainable learning routines with peers.',
+        'online': 'Join an online peer critique to discuss interface layouts, typography and accessible design choices.',
+        'badminton': 'Play friendly doubles matches with rotating partners and enjoy a relaxed session with fellow badminton enthusiasts.',
+        'cleanup': 'Meet neighbours for a group walk focused on collecting litter and caring for shared public spaces.',
+        'interview': 'Practise introducing yourself, answering common interview questions and giving constructive feedback in pairs.',
+        'reading': 'Bring a book, share a favourite passage and exchange reading recommendations in a friendly discussion.',
+        'food': 'Exchange favourite home recipes, cooking tips and stories about everyday Indonesian food.',
+        'cancel': 'A planned community picnic for conversation, outdoor games and shared snacks. The fictional gathering has been cancelled.',
+        'draftart': 'Explore simple printmaking techniques and experiment with patterns in a hands-on creative workshop.',
+        'drafttech': 'Work through beginner-friendly open-source contributions, documentation and collaborative Git workflows.',
+    }
     extra = []
     for key, title, offset, category, organizer, venue_type, scenario in cases:
         day = (today + timedelta(days=offset)).isoformat()
         online = key == 'online'
         extra.append(Listing(key, title, day, day,
-                             '' if online else 'Bandung (fictional demonstration venue)',
+                             '' if online else 'Bandung (venue to be confirmed)',
                              category, organizer, venue_type,
-                             'Fictional community activity for testing LocalLoop.',
+                             descriptions[key],
                              scenario=scenario, event_format='online' if online else 'in_person'))
     return PUBLIC + tuple(extra)
+
+
+# Two broad options per seeded question retain the existing privacy threshold.
+QUESTIONS = {
+    'Sports': ('What do you most want from this activity?', ('Improve fitness', 'Enjoy the social experience')),
+    'Outdoors': ('What draws you to outdoor activities?', ('Explore nature', 'Challenge myself')),
+    'Technology': ('What would you most like to develop?', ('Practical technical skills', 'Collaborative problem solving')),
+    'Arts & Culture': ('Which aspect interests you most?', ('Creative expression', 'Culture and community')),
+    'Music': ('What draws you to this event?', ('Discover music', 'Enjoy a live performance')),
+    'Networking': ('What is your main career goal?', ('Build professional skills', 'Expand my network')),
+    'Education': ('What would you like to gain?', ('New study techniques', 'Peer learning')),
+    'Workshop': ('What would help you most?', ('Hands-on practice', 'Feedback and discussion')),
+    'Volunteering': ('What motivates you to volunteer?', ('Care for the environment', 'Support the community')),
+    'Food & Drink': ('What would you like to explore?', ('New recipes', 'Food traditions')),
+    'Community': ('What interests you most?', ('Exchange ideas', 'Connect with neighbours')),
+    'Social': ('What are you looking forward to?', ('Shared activities', 'Meeting people')),
+}
+QUESTION_OVERRIDES = {
+    'pocari26': ('What kind of running experience interests you?', ('Recreational distance', 'Endurance challenge')),
+    'hackathon26': ('Which part of the hackathon interests you?', ('Prototyping', 'Research and pitching')),
+    'badminton': ('Which doubles session would you prefer?', ('Casual practice', 'Friendly competition')),
+    'toys26': ('What interests you at the market?', ('Collectibles and toys', 'Independent art and craft')),
+    'kickfest26': ('What brings you to the festival?', ('Local fashion', 'Music and community')),
+    'prima26': ('What would you like to discover?', ('Research projects', 'Industry collaboration')),
+}
+
+def interest_question(item: Listing) -> tuple[str, tuple[str, str]]:
+    return QUESTION_OVERRIDES.get(item.key, QUESTIONS[item.category])

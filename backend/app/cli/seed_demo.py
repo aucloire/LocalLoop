@@ -1,6 +1,7 @@
 """Explicit, insert-only demonstration dataset. Never called by API startup."""
 import argparse
 import json
+from os import getenv
 import secrets
 from collections import Counter
 from datetime import UTC, datetime, timedelta, timezone
@@ -12,7 +13,8 @@ from sqlalchemy import func, or_, select
 
 from app.application.accounts import PASSWORD_HASHER, normalize_email
 from app.application.audience import validate_interest_answers
-from app.cli.demo_catalog import ORGANIZERS, PARTICIPANTS, Listing, catalog
+from app.cli.demo_catalog import ORGANIZERS, PARTICIPANTS, Listing, catalog, interest_question
+from app.cli.demo_posters import publish_posters, render_poster
 from app.domain.models import (
     AttendanceRecord, Event, InterestQuestion, InterestResponse, Notification,
     Reconfirmation, Registration, User,
@@ -46,7 +48,7 @@ def add_notice(session, reg, event, kind, title, message, key, when):
                              read_at=when if when < event.starts_at - timedelta(days=5) else None))
 
 
-def seed_event(session, item: Listing, index: int, organizers, participants, now, counts):
+def seed_event(session, item: Listing, index: int, organizers, participants, now, counts, assets):
     starts, ends = schedule(item.first, item.start), schedule(item.last, item.end)
     if ends <= starts:
         raise ValueError(f'Invalid schedule: {item.key}')
@@ -64,12 +66,18 @@ def seed_event(session, item: Listing, index: int, organizers, participants, now
     capacity = 8 if item.scenario == 'full' else (24 + index % 4 * 8)
     timing = (f'Start {item.start} WIB ({"listed" if item.official_start else "simulated"}); '
               f'end {item.end} WIB ({"listed" if item.official_end else "simulated"}).')
-    source = (f'Public listing: {item.source}. A past listing is not proof of actual occurrence.'
-              if item.source else 'Fictional scenario; not a real announcement.')
-    description = (f'{PREFIX}. Not an official registration channel. Organizer, capacity, '
-                   f'registration window and participation are simulated.\n\n{item.description}\n'
-                   f'{timing} Multi-day ranges do not represent continuous sessions.\n{source}')
-    event = Event(title=f'[Demo] {item.title}', category=item.category,
+    source = (f'Public listing: {item.source}\nPast announcements do not establish actual occurrence.'
+              if item.source else 'Fictional community activity; not a real event announcement.')
+    description = (f'{item.description}\n\n{PREFIX}. Not an official registration channel. '
+                   f'Organizer, capacity, registration window and participation are simulated.\n'
+                   f'{timing} '
+                   + ('Multi-day ranges do not represent continuous sessions.\n' if item.first != item.last else '\n')
+                   + source)
+    filename, artwork = render_poster(item)
+    assets[filename] = artwork
+    counts['posters'] += 1
+    event = Event(title=item.title, category=item.category, poster_file=filename,
+                  poster_focus_x=0.5, poster_focus_y=0.5, poster_zoom=1.0,
                   description=description, organizer_id=organizers[item.organizer],
                   capacity=capacity, event_format=item.event_format, starts_at=starts,
                   ends_at=ends, location=item.venue or None,
@@ -90,8 +98,9 @@ def seed_event(session, item: Listing, index: int, organizers, participants, now
         active_count = capacity + 3
     question = None
     if status == 'published' and index % 3 == 0 and item.scenario != 'full':
-        question = InterestQuestion(event_id=event.id, prompt='What is your main reason for joining?',
-                                    options_json=json.dumps(['Learn something new', 'Meet people']))
+        prompt, options = interest_question(item)
+        question = InterestQuestion(event_id=event.id, prompt=prompt,
+                                    options_json=json.dumps(options))
         session.add(question)
         session.flush()
         counts['interest_questions'] += 1
@@ -101,7 +110,8 @@ def seed_event(session, item: Listing, index: int, organizers, participants, now
         cancelled = status == 'cancelled' or j == active_count
         waitlisted = item.scenario == 'full' and capacity <= j < active_count and not cancelled
         reg_status = 'cancelled' if cancelled else ('waitlisted' if waitlisted else 'confirmed')
-        participant = participants[(index * 7 + j) % len(participants)]
+        offset = -capacity if item.scenario == 'full' else index * 7
+        participant = participants[(offset + j) % len(participants)]
         latest = min(now, closes) - timedelta(seconds=1)
         fraction = 0.5 if item.scenario == 'full' and cancelled else j + 1
         registered = opens + (latest - opens) * (fraction / (active_count + 3))
@@ -124,7 +134,7 @@ def seed_event(session, item: Listing, index: int, organizers, participants, now
                        f'event-cancelled:{event.id}:{reg.id}', min(now, starts) - timedelta(seconds=1))
             counts['notifications'] += 1
         if question is not None and not cancelled:
-            answer = ['Learn something new', 'Meet people'][j % 2]
+            answer = options[j % 2]
             validate_interest_answers(session, event.id, [(question.id, answer)])
             session.add(InterestResponse(registration_id=reg.id, question_id=question.id,
                                          answer=answer, consented=True, created_at=registered))
@@ -148,7 +158,8 @@ def seed_event(session, item: Listing, index: int, organizers, participants, now
 
 
 def seed(database: Path, organizer_password: str, participant_password: str, *,
-         dry_run: bool = False, now: datetime | None = None) -> dict:
+         dry_run: bool = False, now: datetime | None = None,
+         media_dir: Path | None = None) -> dict:
     """Insert the complete v1 dataset atomically; subsequent runs are no-ops.
 
     The reserved deterministic account identities are the completion marker.
@@ -167,10 +178,15 @@ def seed(database: Path, organizer_password: str, participant_password: str, *,
     now = now.astimezone(UTC).replace(tzinfo=None)
     today = now.replace(tzinfo=UTC).astimezone(WIB).date()
     listings = catalog(today)
+    media_dir = media_dir if media_dir is not None else Path(
+        getenv("LOCALLOOP_MEDIA_DIR", str(database.resolve().parent / "event-posters")))
     engine = create_sqlite_engine(database)
     try:
         check_database_ready(engine)
         with create_session_factory(engine)() as session:
+            created_posters: list[Path] = []
+            assets: dict[str, bytes] = {}
+            commit_started = False
             try:
                 session.connection().exec_driver_sql('BEGIN IMMEDIATE')
                 specs = list(account_specs())
@@ -191,14 +207,17 @@ def seed(database: Path, organizer_password: str, participant_password: str, *,
                 # hashing. The ordinary provisioning helper commits independently;
                 # use this controlled offline path to retain one atomic transaction.
                 for role, i, uid, email, name in specs:
-                    password = (organizer_password if role == 'organizer' else participant_password) if i == 1 else secrets.token_urlsafe(32)
+                    # All fictional organizers are accessible with the operator's chosen
+                    # demo organizer password; never reuse real account credentials.
+                    password = organizer_password if role == 'organizer' else (
+                        participant_password if i == 1 else secrets.token_urlsafe(32))
                     session.add(User(id=uid, email=email, full_name=name, role=role,
                                      password_hash=PASSWORD_HASHER.hash(password), created_at=created))
                     (organizers if role == 'organizer' else participants).append(uid)
                     counts[role + 's'] += 1
                 session.flush()
                 for index, item in enumerate(listings):
-                    seed_event(session, item, index, organizers, participants, now, counts)
+                    seed_event(session, item, index, organizers, participants, now, counts, assets)
                 session.flush()
                 conn = session.connection()
                 if conn.exec_driver_sql('PRAGMA integrity_check').scalar() != 'ok':
@@ -208,10 +227,17 @@ def seed(database: Path, organizer_password: str, participant_password: str, *,
                 if dry_run:
                     session.rollback()
                 else:
+                    publish_posters(media_dir, assets, created_posters)
+                    # If commit outcome is uncertain, prefer harmless orphan files
+                    # to deleting artwork that could be referenced by committed rows.
+                    commit_started = True
                     session.commit()
                 return {'status': 'dry_run' if dry_run else 'seeded', **dict(sorted(counts.items()))}
             except BaseException:
                 session.rollback()
+                if not commit_started:
+                    for poster in created_posters:
+                        poster.unlink(missing_ok=True)
                 raise
     finally:
         engine.dispose()
@@ -228,7 +254,7 @@ def main() -> int:
     if args.dry_run:
         organizer_password, participant_password = secrets.token_urlsafe(24), secrets.token_urlsafe(24)
     else:
-        organizer_password = getpass('Demo organizer password: ')
+        organizer_password = getpass('Password for all 8 demo organizers: ')
         participant_password = getpass('Demo participant password: ')
     try:
         result = seed(args.database, organizer_password, participant_password, dry_run=args.dry_run)
