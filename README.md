@@ -106,6 +106,7 @@ docker compose -p localloop-dev --env-file .env -f infra/compose.yaml -f infra/c
 | [Audience insights](docs/audience/insights-and-evidence.md) | Pertanyaan minat, persetujuan, metrik dan privasi |
 | [Notifications](docs/notifications/inbox.md) | Inbox, penawaran kursi dan pengingat konfirmasi ulang |
 | [Deployment](infra/README.md) | Operasi Docker, rilis ARM64, STB, pencadangan dan pemulihan |
+| [Pengujian dan evaluasi](docs/testing/README.md) | Hasil pengujian otomatis, skenario pengujian fungsional, integrasi, serta evaluasi nonfungsional. |
 
 ## Data demonstrasi
 
