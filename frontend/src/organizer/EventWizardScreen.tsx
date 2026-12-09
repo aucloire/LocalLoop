@@ -164,7 +164,7 @@ export function EventWizardScreen({ eventId }: { eventId?: number }) {
         <DateTimePicker label="End time" mode="time" placeholder="Select a time" value={form.endTime} onChange={v => update('endTime', v)}/>
         <LabeledField label={form.format === 'online' ? 'Meeting link' : 'Location / Venue'}
           placeholder={form.format === 'online' ? 'Optional meeting link' : 'Enter location or venue'}
-          value={form.location} onChangeText={v => update('location', v)} maxLength={240}/>
+          value={form.location} onChangeText={v => update('location', v)} maxLength={240} clearable editable={!busy}/>
         {form.format === 'in_person' ? <VenuePlanning form={form} token={token} disabled={busy}
           onChange={value => { setForm(value); setHasChanges(true); setError(null); }}/> : null}
         <InfoCard title="Scheduling reminder" tint="yellow">All times use WIB (UTC+7). Events must start in the future and end on the same day.</InfoCard>
@@ -173,7 +173,7 @@ export function EventWizardScreen({ eventId }: { eventId?: number }) {
         <LabeledField label="Capacity" placeholder="40 participants" value={form.capacity} onChangeText={v => update('capacity', v)} keyboardType="number-pad" maxLength={7}/>
         <DateTimePicker label="Registration deadline (optional)" mode="date" placeholder="Select a closing date" value={form.deadline} onChange={v => update('deadline', v)}/>
         <Text style={organizerStyles.helper}>Registration closes at 23:59 WIB on the selected date. Leave blank for no deadline.</Text>
-        {form.deadline ? <Pressable onPress={() => update('deadline', '')} accessibilityRole="button"><Text style={styles.clear}>Clear deadline</Text></Pressable> : null}
+        {form.deadline ? <ActionButton label="Clear deadline" kind="secondary" onPress={() => update('deadline', '')}/> : null}
         {existingQuestions.length ? <View style={styles.questions}><Text style={organizerStyles.bold}>Existing questions</Text>
           {existingQuestions.map(q => <Text key={q.id} style={organizerStyles.helper}>• {q.prompt}</Text>)}</View> : null}
         <LabeledField label="Registration question (optional)" placeholder="What are you most interested in?" value={form.interestPrompt}
@@ -218,6 +218,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   choiceText: { flex: 1, gap: 8 }, choiceTitle: { fontFamily: theme.fontBold, color: theme.blue, fontSize: 14 },
   choiceCaption: { fontFamily: theme.fontRegular, color: theme.ink, fontSize: 12, lineHeight: 17 },
-  clear: { fontFamily: theme.fontBold, color: theme.blue, textDecorationLine: 'underline', fontSize: 12 },
   questions: { padding: 12, borderRadius: 12, backgroundColor: theme.paleBlue, gap: 7 },
 });

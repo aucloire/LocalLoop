@@ -1,11 +1,12 @@
 import React, { useCallback, useState } from 'react';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from 'expo-router';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { theme } from '../theme';
 import { checkInParticipant, getEventParticipants, getOrganizerEvent, getParticipationSummary,
   organizerError, type ParticipantRosterItem, type ParticipationSummary } from './api';
-import { ActionButton, ErrorNotice, Header, Loading, OrganizerShell } from './Components';
+import { ActionButton, ErrorNotice, Header, LargeHeading, Loading, OrganizerShell } from './Components';
 
 export function CheckInScreen({ id }: { id: number }) {
   const { state } = useAuth();
@@ -31,7 +32,7 @@ export function CheckInScreen({ id }: { id: number }) {
   useFocusEffect(useCallback(() => { void load(); }, [load]));
   const confirmed = people.filter(person => person.status === 'confirmed');
   const visible = confirmed.filter(person => `${person.full_name || ''} ${person.registration_id}`.toLowerCase().includes(query.toLowerCase().trim()));
-  const chosen = confirmed.find(person => person.participant_id === selected && !person.checked_in_at);
+  const chosen = visible.find(person => person.participant_id === selected && !person.checked_in_at);
   const mark = async () => {
     if (!chosen || busy || !published) return;
     setBusy(true); setError(null);
@@ -46,26 +47,28 @@ export function CheckInScreen({ id }: { id: number }) {
   return <OrganizerShell>
     <Header title="Check-in participants" subtitle="Record attendance at the event venue." back />
     {loading ? <Loading /> : !stats ? <ErrorNotice message={error || 'Check-in unavailable.'} retry={() => void load()} /> : <>
-      <View style={styles.search}><Text style={styles.searchLabel}>Search participants</Text>
-        <TextInput value={query} onChangeText={setQuery} placeholder="Name / registration ID" placeholderTextColor={theme.muted}
-          accessibilityLabel="Search participants" style={styles.input} /></View>
       <View style={styles.stats}>
         <View style={styles.stat}><Text style={styles.number}>{stats.checked_in}</Text><Text style={styles.meta}>Checked in</Text></View>
         <View style={styles.stat}><Text style={styles.number}>{Math.max(0, stats.confirmed - stats.checked_in)}</Text><Text style={styles.meta}>Not checked in</Text></View>
       </View>
+      <LargeHeading>Participants</LargeHeading>
+      <View style={styles.search}><Text style={styles.searchLabel}>Search participants</Text>
+        <TextInput value={query} onChangeText={value => { setQuery(value); setSelected(null); }} placeholder="Name / registration ID" placeholderTextColor={theme.muted}
+          accessibilityLabel="Search participants" style={styles.input} /></View>
       <View style={styles.list}>{visible.length ? visible.map(person => {
         const checked = !!person.checked_in_at;
         const active = selected === person.participant_id && !checked;
         return <Pressable key={person.registration_id} accessibilityRole="button" disabled={checked || !published || busy}
           accessibilityState={{ selected: active, disabled: checked || !published || busy }}
           onPress={() => setSelected(active ? null : person.participant_id)}
-          style={[styles.row, active && styles.active]}>
-          <Text style={styles.name}>{person.full_name?.trim() || `Participant #${person.registration_id}`}</Text>
-          <Text style={styles.meta}>REG-{person.registration_id} · {checked ? 'Checked in' : active ? 'Selected' : 'Not yet checked in'}</Text>
+          style={({ pressed }) => [styles.row, active && styles.active, pressed && styles.pressed]}>
+          <View style={styles.person}><Text style={styles.name}>{person.full_name?.trim() || `Participant #${person.registration_id}`}</Text>
+          <Text style={styles.meta}>REG-{person.registration_id} · {checked ? 'Checked in' : active ? 'Selected' : 'Not yet checked in'}</Text></View>
+          <Ionicons name={checked || active ? 'checkmark-circle' : 'ellipse-outline'} size={24}
+            color={checked || active ? theme.blue : theme.muted}/>
         </Pressable>;
       }) : <Text style={styles.meta}>No confirmed participants match your search.</Text>}</View>
       <ActionButton label="Mark as attended" onPress={() => void mark()} busy={busy} disabled={!chosen || !published} />
-      <Text style={styles.meta}>Select a participant above. Check-in is recorded by the organizer.</Text>
       <ErrorNotice message={error} retry={() => void load()} />
     </>}
   </OrganizerShell>;
@@ -82,7 +85,8 @@ const styles = StyleSheet.create({
   meta: { fontFamily: theme.fontRegular, color: theme.muted, fontSize: 12, lineHeight: 17 },
   list: { gap: 10 },
   row: { minHeight: 62, borderRadius: 16, borderWidth: 1, borderColor: theme.border,
-    padding: 16, gap: 5, backgroundColor: theme.surface },
+    padding: 16, gap: 12, backgroundColor: theme.surface, flexDirection: 'row', alignItems: 'center' },
+  person: { flex: 1, gap: 5 }, pressed: { opacity: 0.75 },
   active: { backgroundColor: theme.paleBlue, borderWidth: 2, padding: 15 },
   name: { color: theme.ink, fontFamily: theme.fontBold, fontSize: 13 },
 });

@@ -6,7 +6,7 @@ import { request } from '../api/client';
 import { theme } from '../theme';
 import { getOrganizerEvent, getParticipationSummary, organizerError, wibDate, wibTime,
   type OrganizerEvent, type ParticipationSummary } from './api';
-import { ActionButton, ErrorNotice, Header, Loading, OrganizerShell } from './Components';
+import { ActionButton, ErrorNotice, Header, LargeHeading, Loading, OrganizerShell } from './Components';
 
 export function ReconfirmationManagementScreen({ id }: { id: number }) {
   const { state } = useAuth();
@@ -41,6 +41,7 @@ export function ReconfirmationManagementScreen({ id }: { id: number }) {
     {loading ? <Loading /> : !event || !stats ? <ErrorNotice message={error || 'Summary unavailable.'} retry={() => void load()} /> : <>
       <View style={styles.card}><Text style={styles.title}>{event.title}</Text>
         <Text style={styles.meta}>{wibDate(event.starts_at)} · {wibTime(event.starts_at)}</Text></View>
+      <LargeHeading>Responses</LargeHeading>
       <View style={styles.stats}>
         <View style={styles.stat}><Text style={styles.number}>{stats.reconfirmed_attending}</Text><Text style={styles.meta}>Attending</Text></View>
         <View style={styles.stat}><Text style={styles.number}>{stats.reconfirmation_unanswered}</Text><Text style={styles.meta}>No response</Text></View>

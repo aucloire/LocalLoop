@@ -6,7 +6,7 @@ import { request, userFacingError } from '../api/client';
 import { theme } from '../theme';
 import { PrimaryButton } from '../ui/Elements';
 import { type MyRegistration } from './api';
-import { EmptyState, ErrorState, ParticipantShell, ScreenHeaderBack } from './Components';
+import { EmptyState, ErrorState, ParticipantShell, ScreenHeaderBack, SectionTitle } from './Components';
 
 export function ParticipationScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -36,14 +36,14 @@ export function ParticipationScreen() {
         </View>
         <Text style={styles.title}>{registration.event_title}</Text>
         <Text style={styles.body}>Registration ID: {registration.id}</Text>
-        <Text style={styles.body}>{registration.status === 'confirmed' ? 'You have a confirmed spot for this event.' : registration.status === 'waitlisted' ? 'You are waiting for an available spot.' : 'This registration has been cancelled.'}</Text>
       </View>
       {registration.status === 'confirmed' && <>
+        <SectionTitle title="Attendance" />
         <Pressable style={styles.row} onPress={() => router.push({ pathname: '/reconfirmation/[id]', params: { id: String(registration.id) } })}
           accessibilityRole="button" accessibilityLabel="Update attendance response">
           <View style={styles.reconfirmHeading}><Text style={styles.rowTitle}>Reconfirm attendance</Text>
             <Text style={styles.linkCue}>Update ›</Text></View>
-          <Text style={styles.body}>{registration.reconfirmation_intent ? `Your response: ${registration.reconfirmation_intent}` : 'Tap to tell the organizer if you will attend'}</Text>
+          <Text style={styles.body}>{registration.reconfirmation_intent ? `Your response: ${registration.reconfirmation_intent}` : 'No response yet'}</Text>
         </Pressable>
         <View style={styles.row}><Text style={styles.rowTitle}>Check-in</Text>
           <Text style={styles.body}>{registration.checked_in_at ? 'Checked in' : 'Not open yet'}</Text></View>

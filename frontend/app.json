@@ -7,9 +7,20 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
-    "android": { "package": "fun.stei.localloop", "edgeToEdgeEnabled": true },
-    "ios": { "supportsTablet": false },
-    "plugins": ["expo-router", "expo-secure-store"],
-    "experiments": { "typedRoutes": true }
+    "android": {
+      "package": "fun.stei.localloop",
+      "edgeToEdgeEnabled": true
+    },
+    "ios": {
+      "supportsTablet": false
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-status-bar"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
   }
 }

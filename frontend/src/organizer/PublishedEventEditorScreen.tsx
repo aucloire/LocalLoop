@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, Text } from 'react-native';
+import { Alert } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useAuth } from '../auth/AuthProvider';
 import { BrandHeader, FormField } from '../ui/Elements';
@@ -10,7 +10,7 @@ import { uploadEventPoster, removeEventPoster, updatePosterFraming } from './api
 import { DateTimePicker } from './DateTimePicker';
 import { VenuePlanning } from './VenuePlanning';
 import { updateFormField, venuePayload } from './eventForm';
-import { ActionButton, ErrorNotice, InfoCard, LabeledField, Loading, OrganizerShell, organizerStyles } from './Components';
+import { ActionButton, ErrorNotice, InfoCard, LabeledField, LargeHeading, Loading, OrganizerShell } from './Components';
 import { emptyForm, formFromEvent, getOrganizerEvent, organizerError,
   toWibIso, updatePublishedEvent, validateForm, type EventForm, type OrganizerEvent } from './api';
 import { jakartaDay } from '../participant/filterDates';
@@ -97,18 +97,18 @@ export function PublishedEventEditorScreen({ id }: { id: number }) {
       <FormField label="Event name" placeholder="Activity name" value={form.title} onChangeText={v => update('title', v)} maxLength={200}/>
       <CategoryPicker value={form.category} onChange={v => update('category', v)}/>
       <FormField label="Description" placeholder="Describe the activity" value={form.description} onChangeText={v => update('description', v)} maxLength={2000}/>
-      <PosterPicker uri={posterUri} posterFile={posterRemoved ? null : posterFile} eventId={id} token={token} crop={posterCrop}
+      <PosterPicker uri={posterUri} posterFile={posterRemoved ? null : posterFile} eventId={id} token={token} publicPoster crop={posterCrop}
         onPick={uri => { setPosterUri(uri); setPosterRemoved(false); setPosterDirty(true); }}
         onRemove={() => { setPosterUri(null); setPosterFile(null); setPosterRemoved(true); setPosterDirty(false); }}
         onCrop={crop => { setPosterCrop(crop); setPosterDirty(true); }}/>
+      <LargeHeading>Schedule & location</LargeHeading>
       <DateTimePicker label="Event date" mode="date" placeholder="Select a date" value={form.day} onChange={v => update('day', v)}/>
       <DateTimePicker label="Start time" mode="time" placeholder="Select a time" value={form.startTime} onChange={v => update('startTime', v)}/>
       <DateTimePicker label="End time" mode="time" placeholder="Select a time" value={form.endTime} onChange={v => update('endTime', v)}/>
       <LabeledField label={form.format === 'online' ? 'Meeting link' : 'Location / Venue'}
-        placeholder="Enter a venue or meeting link" value={form.location} onChangeText={v => update('location', v)} maxLength={240}/>
+        placeholder="Enter a venue or meeting link" value={form.location} onChangeText={v => update('location', v)} maxLength={240} clearable editable={!saving}/>
       {form.format === 'in_person' ? <VenuePlanning form={form} token={token} disabled={saving}
         onChange={value => { setForm(value); setError(null); }}/> : null}
-      <Text style={organizerStyles.helper}>Capacity, waitlist and registration settings cannot be changed after publishing.</Text>
       <ErrorNotice message={error}/>
       <ActionButton label="Save changes" onPress={save} busy={saving} />
     </> : null}

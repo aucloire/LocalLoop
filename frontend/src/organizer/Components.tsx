@@ -21,7 +21,7 @@ export function OrganizerShell({ children, tab, scroll = true }: { children: Rea
   return <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
     {scroll ? <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       {children}
-    </ScrollView> : <View style={styles.content}>{children}</View>}
+    </ScrollView> : <View style={[styles.content, { flex: 1 }]}>{children}</View>}
     {tab ? <View style={styles.nav} accessibilityRole="tablist">
       {tabs.map(item => {
         const selected = item.name === tab;
@@ -38,7 +38,7 @@ export function Header({ title, subtitle, back = false }: { title: string; subti
   const router = useRouter();
   return <BrandHeader title={title} subtitle={subtitle} onBack={back ? () => router.back() : undefined} />;
 }
-export function LargeHeading({ children }: { children: ReactNode }) { return <Text style={styles.sectionTitle}>{children}</Text>; }
+export function LargeHeading({ children }: { children: ReactNode }) { return <Text accessibilityRole="header" style={styles.sectionTitle}>{children}</Text>; }
 export function InfoCard({ title, children, tint = 'white' }: { title: string; children: ReactNode; tint?: 'blue' | 'yellow' | 'pink' | 'white' }) {
   const backgroundColor = tint === 'blue' ? theme.paleBlue : tint === 'pink' ? theme.palePink : tint === 'yellow' ? theme.yellow : theme.surface;
   return <View style={[styles.infoCard, { backgroundColor }]}>
@@ -54,16 +54,25 @@ export function ActionButton({ label, onPress, disabled = false, busy = false, k
     {busy ? <ActivityIndicator color={kind === 'secondary' ? theme.blue : '#FFFFFF'} size="small" /> : <Text style={[styles.buttonText, kind === 'secondary' && styles.secondaryText, disabled && styles.disabledText]}>{label}</Text>}
   </Pressable>;
 }
-export function LabeledField({ label, value, onChangeText, multiline, placeholder, keyboardType, editable = true, maxLength }: {
+export function LabeledField({ label, value, onChangeText, multiline, placeholder, keyboardType, editable = true, maxLength, clearable = false }: {
   label: string; value: string; onChangeText(value: string): void; multiline?: boolean; placeholder: string;
-  keyboardType?: TextInputProps['keyboardType']; editable?: boolean; maxLength?: number;
+  keyboardType?: TextInputProps['keyboardType']; editable?: boolean; maxLength?: number; clearable?: boolean;
 }) {
-  return <View style={styles.formGroup}>
-    <Text style={styles.formLabel}>{label}</Text>
-    <TextInput accessibilityLabel={label} style={[styles.textField, multiline && styles.multiField, !editable && styles.textFieldDisabled]}
+  const canClear = clearable && editable && value.length > 0;
+  const input = <TextInput accessibilityLabel={label} style={[styles.textField, multiline && styles.multiField,
+      !editable && styles.textFieldDisabled, clearable && styles.clearableInput]}
       value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={theme.muted}
       keyboardType={keyboardType} editable={editable} maxLength={maxLength} multiline={multiline}
-      textAlignVertical={multiline ? 'top' : 'center'} selectionColor={theme.blue} />
+      textAlignVertical={multiline ? 'top' : 'center'} selectionColor={theme.blue} />;
+  return <View style={styles.formGroup}>
+    <Text style={styles.formLabel}>{label}</Text>
+    {clearable ? <View style={styles.clearableContainer}>
+      {input}
+      {canClear ? <Pressable accessibilityRole="button" accessibilityLabel={`Clear ${label}`}
+        onPress={() => onChangeText('')} style={({ pressed }) => [styles.clearFieldButton, pressed && styles.pressed]}>
+        <Ionicons name="close-circle" size={21} color={theme.muted}/>
+      </Pressable> : null}
+    </View> : input}
   </View>;
 }
 export function Loading() { return <ActivityIndicator color={theme.blue} size="large" style={{ marginVertical: 20 }} />; }
@@ -122,6 +131,8 @@ const styles = StyleSheet.create({
   textField: { height: 54, borderRadius: 16, borderColor: theme.border, borderWidth: 1, backgroundColor: theme.surface,
     color: theme.ink, fontSize: 13, fontFamily: theme.fontRegular, paddingHorizontal: 15, paddingVertical: 12 },
   textFieldDisabled: { backgroundColor: '#F3F5F6' }, multiField: { height: 100 },
+  clearableContainer: { position: 'relative' }, clearableInput: { paddingRight: 53 },
+  clearFieldButton: { position: 'absolute', right: 5, top: 5, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   errorBox: { borderRadius: 14, padding: 13, backgroundColor: '#FFF0F0', gap: 9 },
   errorText: { color: theme.danger, fontFamily: theme.fontRegular, fontSize: 13, lineHeight: 18 },
   errorRetry: { color: theme.blue, fontFamily: theme.fontBold, fontSize: 13 },

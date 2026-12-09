@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { request } from '../api/client';
 import { theme } from '../theme';
 import { organizerError } from './api';
-import { ActionButton, ErrorNotice, Header, Loading, OrganizerShell } from './Components';
+import { ActionButton, ErrorNotice, Header, LargeHeading, Loading, OrganizerShell } from './Components';
 
 type AudienceSummary = {
   event_title: string; total_registrations: number; confirmed: number; cancelled: number;
@@ -28,6 +28,7 @@ export function EventAudienceInsightsScreen({ id }: { id: number }) {
   return <OrganizerShell>
     <Header title="Audience Insights" subtitle="Audience data for evaluation and partner reporting." back />
     {loading ? <Loading /> : !data ? <ErrorNotice message={error || 'Insights unavailable.'} retry={() => void load()} /> : <>
+      <LargeHeading>Participation overview</LargeHeading>
       <View style={styles.grid}>
         {([
           ['Registrations', data.total_registrations], ['Checked in', data.checked_in],
@@ -36,6 +37,7 @@ export function EventAudienceInsightsScreen({ id }: { id: number }) {
           <Text style={styles.number}>{value}</Text><Text style={styles.meta}>{label}</Text>
         </View>)}
       </View>
+      <LargeHeading>Event insights</LargeHeading>
       <View style={styles.card}><Text style={styles.title}>Attendance rate</Text>
         <Text style={styles.meta}>{data.attendance_rate_percent === null ? 'Not available yet' : `${data.attendance_rate_percent.toFixed(1)}% of eligible participants checked in`}</Text></View>
       <View style={styles.card}><Text style={styles.title}>Interest distribution</Text>
