@@ -1,10 +1,11 @@
 from datetime import UTC, datetime
 
 from sqlalchemy import func, select
+from PIL import Image
 
 from app.application.accounts import authenticate_account
 from app.application.audience import aggregated_interests
-from app.cli.seed_demo import seed
+from app.cli.seed_demo import PREFIX, identifier, seed
 from app.domain.models import AttendanceRecord, Event, Notification, Registration, User
 from app.infrastructure.database import create_session_factory, create_sqlite_engine
 from app.infrastructure.migrations import migrate_database
@@ -24,13 +25,17 @@ def test_demo_seed_transaction_and_idempotence(tmp_path):
                          full_name='Existing User', password_hash='unchanged'))
     def run(dry_run=False):
         return seed(path, ORGANIZER_PASSWORD, PARTICIPANT_PASSWORD, dry_run=dry_run, now=NOW)
+    media = tmp_path / "event-posters"
     preview = run(True)
+    assert not media.exists()
     assert preview['status'] == 'dry_run'
     with sessions() as session:
         assert session.scalar(select(func.count(User.id))) == 1
         assert session.scalar(select(func.count(Event.id))) == 0
     result = run()
     assert result['events'] == 40
+    assert result['posters'] == 40
+    assert len(list(media.glob('*.webp'))) == 40
     assert result['organizers'] == 8 and result['participants'] == 40
     assert result['registrations'] >= 200
     assert result['registration_waitlisted'] > 0
@@ -46,7 +51,15 @@ def test_demo_seed_transaction_and_idempotence(tmp_path):
         assert session.connection().exec_driver_sql('PRAGMA foreign_key_check').all() == []
         assert session.connection().exec_driver_sql('PRAGMA integrity_check').scalar() == 'ok'
         events = session.scalars(select(Event)).all()
+        assert len({event.poster_file for event in events}) == 40
         for event in events:
+            assert not event.title.startswith("[Demo]")
+            assert PREFIX in event.description
+            assert "Not an official registration channel" in event.description
+            with Image.open(media / event.poster_file) as poster:
+                assert poster.format == "WEBP"
+                assert poster.size == (900, 1120)
+                poster.verify()
             regs = session.scalars(select(Registration).where(Registration.event_id == event.id)).all()
             confirmed = sum(r.status == 'confirmed' for r in regs)
             assert confirmed <= event.capacity
@@ -64,10 +77,18 @@ def test_demo_seed_transaction_and_idempotence(tmp_path):
                 assert event.starts_at <= checkin.checked_in_at <= event.ends_at
                 assert checkin.checked_in_at <= NOW.replace(tzinfo=None)
                 assert session.get(Registration, checkin.registration_id).status == 'confirmed'
-        assert any(not question['suppressed'] for e in events for question in aggregated_interests(session, e.id))
-    assert authenticate_account(sessions, 'localloop.demo.organizer01@example.com', ORGANIZER_PASSWORD).role.value == 'organizer'
+        questions = [question for e in events for question in aggregated_interests(session, e.id)]
+        assert any(not question['suppressed'] for question in questions)
+        assert len({question['prompt'] for question in questions}) > 3
+        assert session.scalar(select(Registration).where(
+            Registration.participant_id == identifier('participant01'),
+            Registration.status == 'waitlisted')) is not None
+    for i in range(1, 9):
+        assert authenticate_account(sessions, f'localloop.demo.organizer{i:02d}@example.com', ORGANIZER_PASSWORD).role.value == 'organizer'
     assert authenticate_account(sessions, 'localloop.demo.participant01@example.com', PARTICIPANT_PASSWORD).role.value == 'participant'
+    before = {p.name: p.read_bytes() for p in media.glob('*.webp')}
     assert run()['status'] == 'already_seeded'
+    assert {p.name: p.read_bytes() for p in media.glob('*.webp')} == before
     with sessions() as session:
         assert session.scalar(select(func.count(Event.id))) == result['events']
         assert session.scalar(select(func.count(Registration.id))) == result['registrations']
@@ -114,4 +135,33 @@ def test_seed_rolls_back_after_partial_insert(tmp_path, monkeypatch):
     with sessions() as session:
         for model in (User, Event, Registration, Notification, AttendanceRecord):
             assert session.scalar(select(func.count(model.id))) == 0
+    engine.dispose()
+
+
+def test_media_failure_rolls_back_and_preserves_existing_files(tmp_path, monkeypatch):
+    import pytest
+    from app.cli import seed_demo
+
+    path = tmp_path / 'media-failure.sqlite3'
+    engine = create_sqlite_engine(path)
+    migrate_database(engine)
+    media = tmp_path / 'event-posters'
+    media.mkdir()
+    existing = media / 'existing.webp'
+    existing.write_bytes(b'keep me')
+    publish = seed_demo.publish_posters
+
+    def fail_after_first(directory, assets, created):
+        first = next(iter(assets))
+        publish(directory, {first: assets[first]}, created)
+        raise OSError('simulated media write failure')
+
+    monkeypatch.setattr(seed_demo, 'publish_posters', fail_after_first)
+    with pytest.raises(OSError, match='simulated media write failure'):
+        seed(path, ORGANIZER_PASSWORD, PARTICIPANT_PASSWORD, now=NOW, media_dir=media)
+    with create_session_factory(engine)() as session:
+        assert session.scalar(select(func.count(User.id))) == 0
+        assert session.scalar(select(func.count(Event.id))) == 0
+    assert list(media.iterdir()) == [existing]
+    assert existing.read_bytes() == b'keep me'
     engine.dispose()
