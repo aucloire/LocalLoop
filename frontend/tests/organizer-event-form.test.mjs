@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyForm, formFromEvent, toEventPayload, toWibIso, validateForm, localDay, localTime } from '../src/organizer/eventForm.ts';
+import { emptyForm, formFromEvent, toEventPayload, toWibIso, validateForm, validateInterestQuestion, localDay, localTime} from '../src/organizer/eventForm.ts';
 
 const valid = { ...emptyForm, title: 'Workshop in Bandung', category: 'Workshop', description: 'Making art',
   format: 'in_person', day: '2030-01-15', startTime: '09:00', endTime: '12:00',
@@ -44,6 +44,14 @@ test('event end must be later than start and past days cannot be scheduled', () 
 test('optional registration questions are checked before API submission', () => {
   assert.match(validateForm({ ...valid, interestPrompt: 'Favorite sport?' }, 3, today), /2–6/i);
   assert.equal(validateForm({ ...valid, interestPrompt: 'Favorite sport?', interestOptions: 'Football, Badminton' }, 3, today), null);
+});
+test('draft questions respect backend limits and reject duplicate prompts or blank options', () => {
+  const form = { interestPrompt: 'Topic?', interestOptions: 'Art, Music' };
+  assert.equal(validateInterestQuestion(form, []), null);
+  assert.match(validateInterestQuestion(form, [{ prompt: ' topic? ' }]), /already been added/i);
+  assert.match(validateInterestQuestion(form, [{ prompt: 'A' }, { prompt: 'B' }, { prompt: 'C' }]), /three/i);
+  assert.match(validateInterestQuestion({ ...form, interestOptions: 'Art,,Music' }, []), /distinct/i);
+  assert.equal(validateInterestQuestion(emptyForm, [{ prompt: 'A' }, { prompt: 'B' }, { prompt: 'C' }]), null);
 });
 test('partial draft omits schedule rather than inventing a date', () => {
   const payload = toEventPayload({ ...emptyForm, title: 'Draft only' });

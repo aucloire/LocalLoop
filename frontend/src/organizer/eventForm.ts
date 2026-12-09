@@ -104,12 +104,20 @@ export function validateForm(form: EventForm, step: number, today: string): stri
     if (form.deadline && form.deadline < today) return 'Registration cannot close on a past date.';
     if (form.deadline && !form.day) return 'Set the event date before its registration deadline.';
     if (form.deadline && toWibIso(form.deadline, '23:59') >= toWibIso(form.day, form.startTime)) return 'Registration must close before the activity starts.';
-    if (form.interestPrompt.trim() || form.interestOptions.trim()) {
-      const options = form.interestOptions.split(',').map(x => x.trim()).filter(Boolean);
-      if (!form.interestPrompt.trim() || form.interestPrompt.trim().length > 240) return 'Enter a question of up to 240 characters.';
-      if (options.length < 2 || options.length > 6 || options.some(x => x.length > 80) || new Set(options.map(x=>x.toLowerCase())).size !== options.length) return 'Provide 2–6 distinct comma-separated options (up to 80 characters each).';
-    }
+    const questionIssue = validateInterestQuestion(form, []);
+    if (questionIssue) return questionIssue;
   }
+  return null;
+}
+export const MAX_INTEREST_QUESTIONS = 3;
+export function validateInterestQuestion(form: Pick<EventForm, 'interestPrompt' | 'interestOptions'>, existing: { prompt: string }[]): string | null {
+  const prompt = form.interestPrompt.trim();
+  if (!prompt && !form.interestOptions.trim()) return null;
+  if (existing.length >= MAX_INTEREST_QUESTIONS) return 'This event already has three interest questions.';
+  if (!prompt || prompt.length > 240) return 'Enter a question of up to 240 characters.';
+  if (existing.some(question => question.prompt.trim().toLowerCase() === prompt.toLowerCase())) return 'This question has already been added.';
+  const options = form.interestOptions.split(',').map(x => x.trim());
+  if (options.length < 2 || options.length > 6 || options.some(x => !x || x.length > 80) || new Set(options.map(x => x.toLowerCase())).size !== options.length) return 'Provide 2–6 distinct comma-separated options (up to 80 characters each).';
   return null;
 }
 export function toEventPayload(form: EventForm): EventPayload {

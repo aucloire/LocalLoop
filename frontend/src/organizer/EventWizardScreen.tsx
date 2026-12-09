@@ -9,7 +9,7 @@ import { ActionButton, ErrorNotice, InfoCard, LabeledField, Loading, OrganizerSh
 import { BrandHeader, FormField } from '../ui/Elements';
 import { DateTimePicker } from './DateTimePicker';
 import { VenuePlanning } from './VenuePlanning';
-import { updateFormField } from './eventForm';
+import { MAX_INTEREST_QUESTIONS, updateFormField, validateInterestQuestion } from './eventForm';
 import { CategoryPicker } from './CategoryPicker';
 import { PosterPicker } from './PosterPicker';
 import { defaultPosterCrop, type PosterCrop } from './posterApi';
@@ -68,14 +68,16 @@ export function EventWizardScreen({ eventId }: { eventId?: number }) {
   };
   const advance = () => {
     try {
-      const issue = validateForm(form, step, jakartaDay());
+      const issue = validateForm(form, step, jakartaDay()) || (step === 3 ? validateInterestQuestion(form, existingQuestions) : null);
       if (issue) { setError(issue); return; }
       setError(null); setStep(current => Math.min(current + 1, 4));
     } catch (failure) { setError(organizerError(failure)); }
   };
   const submit = async (publish: boolean) => {
-    if (busy || !token) return;
+    if (busy || loading || !token) return;
     try {
+      const questionIssue = validateInterestQuestion(form, existingQuestions);
+      if (questionIssue) { setError(questionIssue); return; }
       // Publishing requires valid input on all four steps, even if an old draft was loaded.
       const scheduleEntered = Boolean(form.day || form.startTime || form.endTime || form.location.trim());
       for (const current of publish || scheduleEntered ? [1, 2, 3] : [1]) {
@@ -110,14 +112,22 @@ export function EventWizardScreen({ eventId }: { eventId?: number }) {
         await updatePosterFraming(target, posterCrop, token);
         setPosterDirty(false);
       }
-      // Existing interest questions remain intact; add only new, real questions to drafts.
+      // Existing questions are immutable. Recover if a question was saved but its response was lost.
       if (form.interestPrompt.trim()) {
-        const options = form.interestOptions.split(',').map(option => option.trim()).filter(Boolean);
-        if (!validateForm(form, 3, jakartaDay())) {
-          const question = await addInterestQuestion(target, form.interestPrompt.trim(), options, token);
-          setExistingQuestions(previous => [...previous, question]);
-          setForm(previous => ({ ...previous, interestPrompt: '', interestOptions: '' }));
-        } else if (publish) throw new Error('Please correct the registration question before publishing.');
+        const prompt = form.interestPrompt.trim();
+        const options = form.interestOptions.split(',').map(option => option.trim());
+        let question: InterestQuestion;
+        try {
+          question = await addInterestQuestion(target, prompt, options, token);
+        } catch (failure) {
+          const latest = await getInterestQuestions(target, token).catch(() => null);
+          const saved = latest?.items.find(item => item.prompt === prompt &&
+            item.options.length === options.length && item.options.every((option, index) => option === options[index]));
+          if (!saved) throw failure;
+          question = saved;
+        }
+        setExistingQuestions(previous => previous.some(item => item.id === question.id) ? previous : [...previous, question]);
+        setForm(previous => ({ ...previous, interestPrompt: '', interestOptions: '' }));
       }
       if (publish) await publishDraft(target, token);
       setHasChanges(false);
@@ -174,13 +184,18 @@ export function EventWizardScreen({ eventId }: { eventId?: number }) {
         <DateTimePicker label="Registration deadline (optional)" mode="date" placeholder="Select a closing date" value={form.deadline} onChange={v => update('deadline', v)}/>
         <Text style={organizerStyles.helper}>Registration closes at 23:59 WIB on the selected date. Leave blank for no deadline.</Text>
         {form.deadline ? <ActionButton label="Clear deadline" kind="secondary" onPress={() => update('deadline', '')}/> : null}
-        {existingQuestions.length ? <View style={styles.questions}><Text style={organizerStyles.bold}>Existing questions</Text>
-          {existingQuestions.map(q => <Text key={q.id} style={organizerStyles.helper}>• {q.prompt}</Text>)}</View> : null}
-        <LabeledField label="Registration question (optional)" placeholder="What are you most interested in?" value={form.interestPrompt}
-          onChangeText={v => update('interestPrompt', v)} maxLength={240}/>
-        <LabeledField label="Answer options (optional)" placeholder="Networking, Learning, Practice" value={form.interestOptions}
-          onChangeText={v => update('interestOptions', v)} />
-        <Text style={organizerStyles.helper}>One optional multiple-choice question, with 2–6 comma-separated options. New questions are saved to the event draft.</Text>
+        <Text style={organizerStyles.bold}>Interest questions ({existingQuestions.length}/{MAX_INTEREST_QUESTIONS})</Text>
+        {existingQuestions.map(q => <View key={q.id} style={styles.questions}>
+          <Text style={organizerStyles.bold}>{q.prompt}</Text>
+          {q.options.map(option => <Text key={option} style={organizerStyles.helper}>• {option}</Text>)}
+        </View>)}
+        {existingQuestions.length < MAX_INTEREST_QUESTIONS ? <>
+          <LabeledField label="Registration question (optional)" placeholder="What are you most interested in?" value={form.interestPrompt}
+            onChangeText={v => update('interestPrompt', v)} maxLength={240} editable={!busy}/>
+          <LabeledField label="Answer options" placeholder="Networking, Learning, Practice" value={form.interestOptions}
+            onChangeText={v => update('interestOptions', v)} maxLength={486} editable={!busy}/>
+          <Text style={organizerStyles.helper}>Add 2–6 distinct comma-separated options. Save and reopen the draft to add another question.</Text>
+        </> : <Text style={organizerStyles.helper}>Question limit reached. Saved questions cannot be edited.</Text>}
         <View style={[styles.choiceCard, { backgroundColor: theme.paleBlue }]}>
           <View style={styles.choiceText}><Text style={styles.choiceTitle}>Waitlist</Text>
             <Text style={styles.choiceCaption}>When capacity is reached, new participants can join the waitlist.</Text></View>
@@ -193,6 +208,13 @@ export function EventWizardScreen({ eventId }: { eventId?: number }) {
         <InfoCard title={form.title || 'Untitled event'} tint="pink">{form.category || 'Activity'} · {form.format === 'in_person' ? 'In person' : 'Online'} · {form.location || 'Location TBA'}</InfoCard>
         <InfoCard title="Schedule" tint="yellow">{form.day ? displayDay(form.day) : 'Date TBA'} · {form.startTime || '--:--'}–{form.endTime || '--:--'} WIB</InfoCard>
         <InfoCard title="Registration" tint="blue">{form.capacity} spots · Waitlist {form.waitlist ? 'enabled' : 'disabled'}{form.deadline ? ` · Closes ${displayDay(form.deadline)}` : ''}</InfoCard>
+        {existingQuestions.length || form.interestPrompt.trim() ? <View style={styles.questions}>
+          <Text style={organizerStyles.bold}>Interest questions</Text>
+          {existingQuestions.map(q => <View key={q.id} style={{ gap: 4 }}><Text style={organizerStyles.bold}>{q.prompt}</Text>
+            <Text style={organizerStyles.helper}>{q.options.join(' · ')}</Text></View>)}
+          {form.interestPrompt.trim() ? <View style={{ gap: 4 }}><Text style={organizerStyles.bold}>{form.interestPrompt.trim()}</Text>
+            <Text style={organizerStyles.helper}>{form.interestOptions.split(',').map(option => option.trim()).join(' · ')}</Text></View> : null}
+        </View> : null}
         <InfoCard title="Before you publish">Review your cancellation rules and participant communication. Published events can receive controlled corrections before they start.</InfoCard>
       </> : null}
       <ErrorNotice message={error}/>
