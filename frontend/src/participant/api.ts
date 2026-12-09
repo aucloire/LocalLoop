@@ -80,14 +80,43 @@ export function fetchEvents(options: Parameters<typeof eventQuery>[0] = {}): Pro
 export function fetchEvent(id: number): Promise<Event> {
   return request(`/api/events/${id}`);
 }
+export type InterestQuestion = { id: number; event_id: number; prompt: string; options: string[] };
+export type InterestAnswer = { question_id: number; answer: string };
+export async function fetchInterestQuestions(id: number): Promise<{ items: InterestQuestion[] }> {
+  const result = await request<{ items: InterestQuestion[] }>(`/api/events/${id}/interest-questions`);
+  if (!Array.isArray(result?.items) || result.items.length > 3 ||
+      new Set(result.items.map(question => question?.id)).size !== result.items.length ||
+      result.items.some(question => !question || question.event_id !== id || !Number.isSafeInteger(question.id) ||
+        question.id < 1 || typeof question.prompt !== 'string' || !Array.isArray(question.options) ||
+        question.options.length < 2 || question.options.length > 6 ||
+        question.options.some(option => typeof option !== 'string' || !option.trim()) ||
+        new Set(question.options).size !== question.options.length)) {
+    throw new Error('Invalid interest questions response.');
+  }
+  return result;
+}
+/** Only answers matching the current event's real question IDs/options may leave the device. */
+export function selectedInterestAnswers(id: number, questions: InterestQuestion[], selections: Record<number, string>, consent: boolean): InterestAnswer[] {
+  if (!consent) return [];
+  const seen = new Set<number>();
+  return questions.flatMap(question => {
+    const answer = selections[question.id];
+    if (question.event_id !== id || !Number.isSafeInteger(question.id) || question.id < 1 ||
+        seen.has(question.id) || typeof answer !== 'string' || !question.options.includes(answer)) return [];
+    seen.add(question.id);
+    return [{ question_id: question.id, answer }];
+  }).slice(0, 3);
+}
+export function registrationPayload(id: number, questions: InterestQuestion[], selections: Record<number, string>, consent: boolean) {
+  const answers = selectedInterestAnswers(id, questions, selections, consent);
+  return { join_waitlist: true, interest_consent: consent && answers.length > 0, interest_answers: answers };
+}
 export function fetchMyRegistrations(token: string): Promise<{ items: MyRegistration[] }> {
   return request('/api/registrations/me', { token });
 }
-export function createRegistration(id: number, token: string, consent: boolean): Promise<RegistrationResult> {
-  // The backend requires question_id for any answer; the public event API does not expose questions.
-  // Never fabricate IDs or send free text as a fabricated answer.
+export function createRegistration(id: number, token: string, consent: boolean, questions: InterestQuestion[] = [], selections: Record<number, string> = {}): Promise<RegistrationResult> {
   return request(`/api/events/${id}/registrations`, {
-    method: 'POST', token, body: { join_waitlist: true, interest_consent: consent, interest_answers: [] },
+    method: 'POST', token, body: registrationPayload(id, questions, selections, consent),
   });
 }
 export function cancelRegistration(id: number, token: string): Promise<void> {
