@@ -1,5 +1,14 @@
 import type { EventPayload, OrganizerEvent } from './api';
 
+/** Mobile guard: preserve started/completed events; Core still authorizes the command. */
+export function canCancelPublishedEvent(event: Pick<OrganizerEvent, 'status' | 'starts_at'>, now = Date.now()): boolean {
+  return event.status === 'published' && !!event.starts_at && new Date(event.starts_at).getTime() > now;
+}
+export function validCancellationReason(reason: string): boolean {
+  const length = reason.trim().length;
+  return length >= 1 && length <= 500;
+}
+
 export function localDay(value: string | null): string {
   if (!value) return '';
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(value));

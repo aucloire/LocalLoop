@@ -1,6 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyForm, formFromEvent, toEventPayload, toWibIso, validateForm, validateInterestQuestion, localDay, localTime} from '../src/organizer/eventForm.ts';
+import { readFileSync } from 'node:fs';
+import { canCancelPublishedEvent, validCancellationReason, emptyForm, formFromEvent, toEventPayload, toWibIso, validateForm, validateInterestQuestion, localDay, localTime} from '../src/organizer/eventForm.ts';
+
+test('organizer cancellation is limited to upcoming published events', () => {
+  const now = Date.parse('2026-12-10T00:00:00Z');
+  const future = { status: 'published', starts_at: '2026-12-12T02:00:00Z' };
+  assert.equal(canCancelPublishedEvent(future, now), true);
+  for (const status of ['draft', 'cancelled']) assert.equal(canCancelPublishedEvent({ ...future, status }, now), false);
+  for (const starts_at of [null, 'invalid', '2026-12-09T02:00:00Z', '2026-12-10T00:00:00Z']) {
+    assert.equal(canCancelPublishedEvent({ ...future, starts_at }, now), false);
+  }
+});
+test('organizer cancellation requires a nonblank reason of at most 500 characters', () => {
+  assert.equal(validCancellationReason('   '), false);
+  assert.equal(validCancellationReason(' Venue unavailable '), true);
+  assert.equal(validCancellationReason('x'.repeat(500)), true);
+  assert.equal(validCancellationReason('x'.repeat(501)), false);
+});
+test('organizer cancellation uses the existing guarded POST contract and explicit confirmation', () => {
+  const api = readFileSync(new URL('../src/organizer/api.ts', import.meta.url), 'utf8');
+  const screen = readFileSync(new URL('../src/organizer/EventOverviewScreen.tsx', import.meta.url), 'utf8');
+  assert.ok(api.includes('`/api/events/${id}/cancel`'));
+  assert.ok(api.includes("token, method: 'POST', body: { reason: reason.trim() }"));
+  assert.ok(api.includes("result.status !== 'cancelled'"));
+  assert.ok(screen.includes("Alert.alert('Cancel this event?'"));
+  assert.ok(screen.includes("style: 'destructive'"));
+  assert.ok(screen.includes('if (!active.current || submitting.current || !token || !validCancellationReason(reason)) return;'));
+  assert.ok(screen.includes('await cancelOrganizerEvent(event.id, reason, token)'));
+  assert.ok(screen.includes('canCancelPublishedEvent(event) ? <EventCancellation'));
+});
 
 const valid = { ...emptyForm, title: 'Workshop in Bandung', category: 'Workshop', description: 'Making art',
   format: 'in_person', day: '2030-01-15', startTime: '09:00', endTime: '12:00',

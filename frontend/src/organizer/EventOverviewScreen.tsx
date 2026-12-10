@@ -1,12 +1,13 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { theme } from '../theme';
-import { eventDisplayStatus, getOrganizerEvent, organizerError, getParticipationSummary, wibDate,
+import { cancelOrganizerEvent, eventDisplayStatus, getOrganizerEvent, organizerError, getParticipationSummary, wibDate,
   type OrganizerEvent, type ParticipationSummary } from './api';
-import { ActionButton, ErrorNotice, Header, LargeHeading, Loading, OrganizerShell } from './Components';
+import { canCancelPublishedEvent, validCancellationReason } from './eventForm';
+import { ActionButton, ErrorNotice, Header, InfoCard, LabeledField, LargeHeading, Loading, OrganizerShell } from './Components';
 
 const links = [
   { title: 'Participants & waitlist', detail: 'View registrations and capacity', route: 'participants' },
@@ -14,6 +15,54 @@ const links = [
   { title: 'Check-in', detail: 'Record attendance on event day', route: 'checkin' },
   { title: 'Audience Insights', detail: 'Review registrations and attendance', route: 'audience' },
 ] as const;
+
+// Keep destructive intent and its request lock local to this action.
+function EventCancellation({ event, token, onCancelled }: {
+  event: OrganizerEvent; token: string; onCancelled(): void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submitting = useRef(false);
+  const confirming = useRef(false);
+  const active = useRef(false);
+  useFocusEffect(useCallback(() => {
+    active.current = true;
+    return () => { active.current = false; confirming.current = false; };
+  }, []));
+  const perform = async () => {
+    if (!active.current || submitting.current || !token || !validCancellationReason(reason)) return;
+    if (!canCancelPublishedEvent(event)) { setError('This event has already started. Reopen it to check its status.'); return; }
+    submitting.current = true; setBusy(true); setError(null);
+    try {
+      await cancelOrganizerEvent(event.id, reason, token);
+      if (active.current) onCancelled();
+    } catch (failure) {
+      setError(`${organizerError(failure)} Reopen the event to check its status before retrying.`);
+    } finally { submitting.current = false; setBusy(false); }
+  };
+  const confirm = () => {
+    if (!active.current || submitting.current || confirming.current || !token || !validCancellationReason(reason)) return;
+    confirming.current = true;
+    const dismiss = () => { confirming.current = false; };
+    Alert.alert('Cancel this event?',
+      'This cannot be undone. Active registrations and pending seat offers will be cancelled, and affected participants will receive an in-app notification.', [
+        { text: 'Keep event', style: 'cancel', onPress: dismiss },
+        { text: 'Cancel event', style: 'destructive', onPress: () => { dismiss(); void perform(); } },
+      ], { cancelable: true, onDismiss: dismiss });
+  };
+  if (!expanded) return <ActionButton label="Cancel event" kind="secondary" onPress={() => setExpanded(true)} />;
+  return <View style={styles.statusCard}>
+    <InfoCard title="Cancel event" tint="pink">Cancellation removes the event from the public catalog and cannot be undone.</InfoCard>
+    <LabeledField label="Cancellation reason" placeholder="Explain why the event is being cancelled" value={reason}
+      onChangeText={value => { setReason(value); setError(null); }} maxLength={500} multiline editable={!busy} />
+    <ErrorNotice message={error} />
+    <ActionButton label="Confirm cancellation" kind="coral" busy={busy}
+      disabled={!token || !validCancellationReason(reason)} onPress={confirm} />
+    <ActionButton label="Keep event" kind="secondary" disabled={busy} onPress={() => { setExpanded(false); setReason(''); setError(null); }} />
+  </View>;
+}
 
 export function EventOverviewScreen({ id }: { id: number }) {
   const router = useRouter();
@@ -68,6 +117,8 @@ export function EventOverviewScreen({ id }: { id: number }) {
         {event.status === 'published' && event.starts_at && new Date(event.starts_at).getTime() > Date.now()
           ? <ActionButton label="Edit event" onPress={() => router.push({ pathname: '/organizer-event/edit-published/[id]', params: { id: String(id) } })} />
           : <Text style={styles.detail}>{event.status === 'cancelled' ? 'Event cancelled' : 'Editing is unavailable after the event starts.'}</Text>}
+        {canCancelPublishedEvent(event) ? <EventCancellation key={event.id} event={event} token={token}
+          onCancelled={() => { setEvent(current => current?.id === event.id ? { ...current, status: 'cancelled' } : current); setSummary(null); void load(); }} /> : null}
       </>}
     </> : null}
   </OrganizerShell>;

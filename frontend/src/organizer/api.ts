@@ -48,6 +48,15 @@ export const getInterestQuestions = (id: number, token: string) => request<{ ite
 export const createDraft = (payload: EventPayload, token: string) => request<{ id: number; status: 'draft' }>('/api/events', { token, method: 'POST', body: payload });
 export const updateDraft = (id: number, payload: EventPayload, token: string) => request(`/api/events/${id}`, { token, method: 'PATCH', body: payload });
 export const publishDraft = (id: number, token: string) => request(`/api/events/${id}/publish`, { token, method: 'POST' });
+export async function cancelOrganizerEvent(id: number, reason: string, token: string): Promise<{ status: 'cancelled'; changed: boolean }> {
+  const result = await request<{ status: 'cancelled'; changed: boolean }>(`/api/events/${id}/cancel`, {
+    token, method: 'POST', body: { reason: reason.trim() },
+  });
+  if (!result || result.status !== 'cancelled' || typeof result.changed !== 'boolean') {
+    throw new Error('Unexpected cancellation response.');
+  }
+  return result;
+}
 export type PublishedEventChanges = Partial<Pick<OrganizerEvent, 'title' | 'category' | 'description' | 'starts_at' | 'ends_at' | 'location' | 'latitude' | 'longitude' | 'venue_type' | 'courtslot_facility_id'>>;
 export const updatePublishedEvent = (id: number, changes: PublishedEventChanges, token: string) =>
   request<{ changed: boolean; participants_notified: number }>(`/api/events/${id}/published`, { token, method: 'PATCH', body: changes });
