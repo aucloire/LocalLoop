@@ -1,0 +1,26 @@
+INT-11 — sanitized excerpt of operator-supplied pytest output
+Windows / Python 3.11.9 / pytest 9.2.0
+Supplied 2026-12-10; local checkout SHA and exact execution time not recorded.
+Local filesystem paths and credential-like fixture parameters omitted/redacted.
+
+backend\tests\test_partner_catalog_api.py::test_each_partner_key_reads_published_catalog[fixture-key-redacted] PASSED [  5%]
+backend\tests\test_partner_catalog_api.py::test_each_partner_key_reads_published_catalog[fixture-key-redacted] PASSED [ 11%]
+backend\tests\test_partner_catalog_api.py::test_partner_catalog_reuses_filtered_public_catalog PASSED [ 16%]
+backend\tests\test_partner_catalog_api.py::test_partner_date_filters_and_validation PASSED [ 22%]
+backend\tests\test_partner_catalog_api.py::test_unpublished_event_cannot_be_discovered PASSED [ 27%]
+backend\tests\test_partner_catalog_api.py::test_partner_endpoints_reject_missing_wrong_and_misplaced_keys[/api/public/events] PASSED [ 33%]
+backend\tests\test_partner_catalog_api.py::test_partner_endpoints_reject_missing_wrong_and_misplaced_keys[/api/public/events/1] PASSED [ 38%]
+backend\tests\test_partner_catalog_api.py::test_missing_config_fails_closed[/api/public/events] PASSED [ 44%]
+backend\tests\test_partner_catalog_api.py::test_missing_config_fails_closed[/api/public/events/1] PASSED [ 50%]
+backend\tests\test_partner_catalog_api.py::test_weak_or_unicode_secret_is_configuration_error[short] PASSED [ 55%]
+backend\tests\test_partner_catalog_api.py::test_weak_or_unicode_secret_is_configuration_error[] PASSED [ 61%]
+backend\tests\test_partner_catalog_api.py::test_weak_or_unicode_secret_is_configuration_error[unicode-fixture] PASSED [ 66%]
+backend\tests\test_partner_catalog_api.py::test_duplicate_team_keys_fail_closed PASSED [ 72%]
+backend\tests\test_partner_catalog_api.py::test_configuring_only_one_partner_is_allowed PASSED [ 77%]
+backend\tests\test_partner_catalog_api.py::test_rotating_one_key_revokes_old_key_without_affecting_other_partner PASSED [ 83%]
+backend\tests\test_partner_catalog_api.py::test_no_individual_data_or_sensitive_model_columns_in_partner_responses PASSED [ 88%]
+backend\tests\test_partner_catalog_api.py::test_partner_key_validator_handles_missing_and_unicode_untrusted_inputs PASSED [ 94%]
+backend\tests\test_partner_catalog_api.py::test_partner_schema_uses_api_key_not_bearer PASSED [100%]
+
+Warning: StarletteDeprecationWarning from FastAPI TestClient (httpx compatibility).
+18 passed, 1 warning in 9.46s

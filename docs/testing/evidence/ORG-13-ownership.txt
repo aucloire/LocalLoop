@@ -1,0 +1,9 @@
+ORG-13 — sanitized excerpt of operator-supplied pytest output
+Windows / Python 3.11.9 / pytest 9.2.0
+Supplied 2026-12-10; local checkout SHA and exact execution time not recorded.
+Local filesystem paths and credential-like fixture parameters omitted/redacted.
+
+backend\tests\test_organizer_api.py::test_another_organizer_cannot_publish_event PASSED [100%]
+
+Warning: StarletteDeprecationWarning from FastAPI TestClient (httpx compatibility).
+1 passed, 27 deselected, 1 warning in 3.14s

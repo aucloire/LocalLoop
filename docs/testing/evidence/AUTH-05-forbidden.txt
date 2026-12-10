@@ -1,0 +1,9 @@
+AUTH-05 — sanitized excerpt of operator-supplied pytest output
+Windows / Python 3.11.9 / pytest 9.2.0
+Supplied 2026-12-10; local checkout SHA and exact execution time not recorded.
+Local filesystem paths and credential-like fixture parameters omitted/redacted.
+
+backend\tests\test_organizer_api.py::test_unauthed_and_participant_cannot_create_or_publish PASSED [100%]
+
+Warning: StarletteDeprecationWarning from FastAPI TestClient (httpx compatibility).
+1 passed, 27 deselected, 1 warning in 6.07s

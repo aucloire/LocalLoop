@@ -1,0 +1,17 @@
+INT-11 — operator-reported deployed internal Core check
+Supplied 2026-12-10; execution timestamp/revision not included in excerpt.
+
+AERIVA HTTP 200
+Published events: 41
+Published-only catalog: PASS
+Allowed metadata fields: PASS
+CourtSlot HTTP 200
+Published events: 41
+Published-only catalog: PASS
+Allowed metadata fields: PASS
+Missing API key HTTP: 401
+Error code: INVALID_API_KEY
+Missing API key: PASS
+
+Invalid-key live result not supplied; covered by isolated tests.
+External partner-origin connectivity not assessed by this check.
