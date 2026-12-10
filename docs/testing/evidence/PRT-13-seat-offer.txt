@@ -1,0 +1,12 @@
+PRT-13 — sanitized excerpt of operator-supplied pytest output
+Windows / Python 3.11.9 / pytest 9.2.0
+Supplied 2026-12-10; local checkout SHA and exact execution time not recorded.
+Local filesystem paths and credential-like fixture parameters omitted/redacted.
+
+backend\tests\test_reconfirmation_offer_api.py::test_offer_acceptance_confirms_recipient_and_is_idempotent PASSED [ 25%]
+backend\tests\test_reconfirmation_offer_api.py::test_other_participant_cannot_accept_or_discover_offer PASSED [ 50%]
+backend\tests\test_reconfirmation_offer_api.py::test_expired_offer_transitions_and_allocates_to_next_waiting_user PASSED [ 75%]
+backend\tests\test_reconfirmation_offer_api.py::test_cancelled_offer_cannot_be_accepted PASSED [100%]
+
+Warning: StarletteDeprecationWarning from FastAPI TestClient (httpx compatibility).
+4 passed, 17 deselected, 1 warning in 6.83s
