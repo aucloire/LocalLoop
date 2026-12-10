@@ -120,7 +120,7 @@ The inventory at the baseline contains 31 backend test files, 3 integration test
 
 ## 3. Manual functional and integration test matrix
 
-The following is a reproducible plan, not fabricated execution evidence. The operator has reported successful deployment, isolated seeding/poster generation, general Expo Go checks and broad integration checks. A subsequent operator-completed tracker records 38 reported passes and identifies screenshot filenames. The images themselves were not supplied for review; the reported passes are not independently verified case-level results. The mobile cancellation action was reported unavailable and its absence was confirmed in the inspected event overview source. Use `REPORTED` for operator-reported passes pending review, `BLOCKED` for that mobile gap, and `NOT RUN` for unexecuted cases. Use `<TEST-ID>-<description>.jpg` or `.png` for screenshots and `.txt` for sanitized logs.
+The following is a reproducible plan, not fabricated execution evidence. The operator has reported successful deployment, isolated seeding/poster generation, general Expo Go checks and broad integration checks. A subsequent operator-completed tracker records 38 reported passes and identifies screenshot filenames. The images themselves were not supplied for review; the reported passes are not independently verified case-level results. The mobile cancellation action was reported unavailable and its absence was confirmed in the inspected event overview source. Use `REPORTED` for operator-reported passes pending review, `PASS` for supported automated or deployed checks (scope stated), `BLOCKED` for the baseline mobile cancellation gap, and `NOT RUN` for unexecuted checks. Use `<TEST-ID>-<description>.jpg` or `.png` for screenshots and `.txt` for sanitized logs.
 
 For a freshly seeded environment, `localloop.demo.participant01@example.com` and `localloop.demo.organizer01@example.com` are the primary demo accounts. Other organizer suffixes `02` through `08` provide additional draft and cancellation scenarios; all eight organizer accounts share the operator-selected demo password. Obtain passwords privately. `Badminton Social Doubles` is the fictional full-capacity scenario; its initial primary participant is already waitlisted. Check the current date, event state, and existing registration before each test; use a fresh isolated fixture if a seeded event has ended or the primary participant has already registered.
 
@@ -132,7 +132,7 @@ For a freshly seeded environment, `localloop.demo.participant01@example.com` and
 | AUTH-02 | Enter an incorrect password once | Clear error, no authenticated session | REPORTED |
 | AUTH-03 | Restart app after login, then log out and restart | Valid session restored; logout removes access | REPORTED |
 | AUTH-04 | Register a disposable account; repeat the email | Valid account can log in; duplicate rejected | REPORTED |
-| AUTH-05 | With a participant token, attempt organizer-only API on isolated data | Access denied; no event changes | NOT RUN |
+| AUTH-05 | With a participant token, attempt organizer-only API on isolated data | Access denied; no event changes | PASS (isolated API) |
 | PRT-01 | Open Discover and Explore on the populated dataset | Published titles and posters render; drafts not public | REPORTED |
 | PRT-02 | Apply search, category, date and location filters; clear filters | Results match selected filters; reset works | REPORTED |
 | PRT-03 | Save an upcoming event, restart the app, then unsave | Local saved state persists on the same device; removal works | REPORTED |
@@ -145,7 +145,7 @@ For a freshly seeded environment, `localloop.demo.participant01@example.com` and
 | PRT-10 | Register on an event without questions or with questionnaire load failure | Registration remains possible without optional answers | REPORTED |
 | PRT-11 | Reconfirm attending, unsure or not attending on eligible registration | Intent persisted separately from actual attendance | REPORTED |
 | PRT-12 | Cancel a disposable registration via confirmation screen | Correct cancelled state and updated capacity/roster | REPORTED |
-| PRT-13 | Generate an eligible waitlist offer in an isolated fixture; accept before expiry | Offer acceptance produces the correct registration state; expired/invalid offers rejected | NOT RUN |
+| PRT-13 | Generate an eligible waitlist offer in an isolated fixture; accept before expiry | Offer acceptance produces the correct registration state; expired/invalid offers rejected | PASS (4 isolated API tests); device NOT RUN |
 | PRT-14 | Open notifications, mark one read, reopen | Correct recipient's messages and unread count | REPORTED |
 | PRT-15 | View past participation and checked-in fixture | Past state and stored attendance display correctly | REPORTED |
 
@@ -165,7 +165,7 @@ For a freshly seeded environment, `localloop.demo.participant01@example.com` and
 | ORG-10 | View ended event's audience summary/evidence | Attendance and no-show calculations match known records | REPORTED |
 | ORG-11 | Compare consented groups with fewer than five vs sufficient counts per nonempty option | Small groups suppressed; eligible groups show aggregates, never raw answers | REPORTED |
 | ORG-12 | Cancel a disposable event | Event removed from public catalog; relevant participants notified | BLOCKED (mobile cancellation action missing) |
-| ORG-13 | Attempt owner-only operation on another organizer's fixture via API | Forbidden; data unchanged | NOT RUN |
+| ORG-13 | Attempt owner-only operation on another organizer's fixture via API | Forbidden; data unchanged | PASS (isolated API) |
 
 ### Live partner and utility integrations
 
@@ -182,8 +182,8 @@ Use organizer credentials privately. Select a future schedule within the provide
 | INT-07 | Request recommended time | Actual recommendation or explicit insufficient-data result; schedule unchanged | REPORTED |
 | INT-08 | Choose date far beyond forecast horizon | Clear out-of-range/insufficient-data state; event form remains usable | REPORTED |
 | INT-09 | Set indoor venue or online format | Environmental planning disabled or not applicable | REPORTED |
-| INT-10 | Simulate timeout, invalid response, missing key and 429 using automated tests/local mock | Bounded retry, explicit degraded state; no fabricated readings/availability | NOT RUN (manual); controlled automated suite PASS |
-| INT-11 | Authorized partner calls `/api/public/events` using its own key; repeat once without key on test service | Published metadata only, no personal records; missing key rejected | NOT RUN |
+| INT-10 | Simulate timeout, invalid response, missing key and 429 using automated tests/local mock | Bounded retry, explicit degraded state; no fabricated readings/availability | PASS (65 controlled integration tests); live outage NOT RUN |
+| INT-11 | Authorized partner calls `/api/public/events` using its own key; repeat once without key on test service | Published metadata only, no personal records; missing key rejected | PASS (18 isolated contract tests and internal deployed checks); external partner-origin request NOT RUN |
 
 Capture actual provider `source`, `status`, `cached`, `reason` and relevant timestamps if available; never expose the Authorization or X-API-Key headers. If a provider returns insufficient data, record that actual outcome rather than marking the populated-data criterion as passed. The [integration service guide](../../integration/README.md) documents the request contracts.
 
@@ -436,7 +436,7 @@ Source: operator-supplied STB terminal output, `2026-12-09T12:08:08+00:00` (19:0
 | PERF-03 Poster storage and delivery | Storage recorded; delivery timing NOT RUN | Operator-supplied `find`, `du -sh` |
 | REL-01 Live service health | CI smoke PASS; 20 internal gateway Core health probes HTTP 200; public curl Core/integration health HTTP 200; initial Python probe FAIL retained | CI evidence in Section 2, operator gateway logs, public curl response and retest CSV |
 | REL-02 Backup integrity and foreign-key check | PASS; consistent snapshot, integrity ok, 0 FK violations, schema 10; both services healthy after backup | Operator terminal output, 2026-12-09 12:08 UTC |
-| UX-01 Manual functional observations and startup/visual evaluation | 38/44 operator-reported passes; 1 blocked; 5 not run; screenshot review pending | Operator tracker and filename index in Section 5 |
+| UX-01 Manual functional observations and startup/visual evaluation | 38/44 original operator-reported passes; screenshot review pending; subsequent API evidence recorded in Section 5; mobile cancellation and seat-offer retests pending | Operator tracker and filename index in Section 5 |
 | APK-01 Standalone Android operation | NOT RUN | — |
 
 These records are suitable for a descriptive evaluation of observed resource use, successful public HTTPS timing and the client-specific access discrepancy. The exact cause of the initial access failure is not established. No performance SLA, peak-load headroom, independent uptime estimate, or case-level mobile pass rate is established. Manual case reports are tracked separately from independently reviewed evidence. No verified device pass rate is established.
@@ -447,7 +447,7 @@ These records are suitable for a descriptive evaluation of observed resource use
 
 On 10 December 2026 the operator supplied tracker outcomes and 37 local JPEG filenames. The underlying images are not included or independently inspected. The previously recorded device is Xiaomi 13T / Android 16 / Expo Go 58.0.5 on Wi-Fi; the exact per-case execution times, mobile commit and network for each screenshot were not supplied. The deployment revision in REL-02 is not proof of the mobile checkout revision. Store sanitized images in the team’s private evidence folder and reference the exact names below. No local absolute paths or account secrets belong in Git.
 
-The tracker records 38 reported passes (86.4% of 44 planned cases), one blocked mobile case, and five not run. This is a reported completion figure, not an independently verified pass rate. INT-10 already has a passing controlled automated baseline, but no separate manual execution. ORG-12 was originally marked not run; the operator subsequently reported the unavailable cancel action, so it is recorded as blocked.
+The original tracker records 38 reported passes (86.4% of 44 planned cases), one blocked mobile case, and five not run. This is a historical reported completion figure, not an independently verified pass rate. Subsequent targeted tests provide API-level evidence for AUTH-05, ORG-13, PRT-13, INT-10 and INT-11; INT-11 also has deployed internal evidence. Do not count these API-level results as new mobile-device passes. ORG-12 remains blocked at the recorded baseline until the cancellation UI is retested. PRT-13 still lacks device evidence.
 
 | Test ID | Reported evidence filename(s) / limitation |
 | --- | --- |
@@ -492,9 +492,9 @@ The tracker records 38 reported passes (86.4% of 44 planned cases), one blocked 
 
 A generic confirmation screenshot can illustrate PRT-04, PRT-09 and PRT-10, but it cannot distinguish their inputs or prove that optional answers were omitted. Retain the existing frontend/backend consent assertions and collect separate pre-submit screenshots or sanitized request evidence if case-specific verification is required. Similarly, a privacy screenshot does not prove the full suppression algorithm; cite the automated audience tests for that assertion.
 
-### Outstanding cases and reproducible checks
+### Targeted regression results and reproducible checks
 
-Run the following from the repository root using the installed development dependencies from Section 2. These commands use test fixtures and mocked provider responses, not production mutations. Record new outputs separately; the historical CI run in Section 2 already covers these suites.
+Run the following from the repository root using the installed development dependencies from Section 2. These commands use test fixtures and mocked provider responses, not production mutations. Record new outputs separately; the historical CI run in Section 2 already covers these suites. The following targeted reruns were supplied on 10 December 2026 from Windows, Python 3.11.9, pytest 9.2.0. The exact local checkout SHA and execution timestamps were not recorded.
 
 ```powershell
 python -m pytest backend/tests/test_organizer_api.py -k "test_unauthed_and_participant_cannot_create_or_publish or test_another_organizer_cannot_publish_event" -v
@@ -506,12 +506,38 @@ python -m pytest backend/tests/test_partner_catalog_api.py -v
 
 | ID | Current disposition / next verification |
 | --- | --- |
-| AUTH-05 | Not run separately; organizer API test proves participant create/publish rejection (403) on isolated fixtures. |
-| PRT-13 | Not run on device; offer acceptance, expiry, authorization and idempotence covered by controlled tests. |
+| AUTH-05 | PASS: 1 selected test; participant create/publish rejection and unauthenticated access rejection. `AUTH-05-forbidden.txt`. |
+| PRT-13 | PASS: 4 isolated API tests covering offer acceptance, expiry, authorization, cancellation and idempotence. `PRT-13-seat-offer.txt`. Device execution NOT RUN. |
 | ORG-12 | Blocked on mobile: `EventOverviewScreen.tsx` has no cancel action; Core `POST /api/events/{event_id}/cancel` accepts a nonblank reason (1–500 characters). Notification cancellation is covered by automated tests. Retest the UI after the mobile action is implemented; do not cancel existing shared events for evidence. |
-| ORG-13 | Not run separately; organizer API test proves non-owner publication rejection (403) using isolated fixtures. |
-| INT-10 | Automated baseline PASS; run integration tests locally to capture fresh fault-injection evidence. Never induce provider outages or quota exhaustion in production. |
-| INT-11 | Not run separately; partner catalog tests cover valid keys, missing/invalid keys, published-only visibility and no individual data. A live authorized read-only request and missing-key rejection must be recorded separately to establish deployed catalog behavior. |
+| ORG-13 | PASS: 1 selected test; non-owner publication rejected (403). `ORG-13-ownership.txt`. |
+| INT-10 | PASS: 65 controlled integration tests; timeout, retries, rate limits, malformed responses, empty data and missing credentials. `INT-10-provider-fallback.txt`. Never induce provider outages or quota exhaustion in production. |
+| INT-11 | PASS: 18 isolated contract tests (`INT-11-partner-contract.txt`) plus deployed internal read-only checks reported below. External partner-origin requests are not verified. |
+
+#### Targeted test execution evidence
+
+| Test ID | Passed | Duration | Evidence |
+| --- | ---: | ---: | --- |
+| AUTH-05 | 1 | 6.07 s | `AUTH-05-forbidden.txt` |
+| ORG-13 | 1 | 3.14 s | `ORG-13-ownership.txt` |
+| PRT-13 | 4 | 6.83 s | `PRT-13-seat-offer.txt` |
+| INT-10 | 65 | 32.58 s | `INT-10-provider-fallback.txt` |
+| INT-11 (isolated) | 18 | 9.46 s | `INT-11-partner-contract.txt` |
+| Total | 89 | 58.08 s | Five separate reruns |
+
+All five runs reported one Starlette TestClient deprecation warning each and no failures. These are reruns of existing tests, not additional unique test cases; do not add 89 to the historical 569-case baseline. The logs contain local filesystem paths and fixture keys; sanitize them before sharing outside the team.
+
+#### INT-11: deployed internal partner catalog check
+
+The operator supplied the following output on 10 December 2026 from the read-only check against Core inside its running container (`http://127.0.0.1:8765/api/public/events`). The actual execution timestamp and deployed revision for this particular check were not printed in the supplied excerpt.
+
+| Request | HTTP status | Observed result |
+| --- | ---: | --- |
+| Configured incoming AERIVA key | 200 | 41 events; published-only and allowed metadata field assertions PASS |
+| Configured incoming CourtSlot key | 200 | 41 events; published-only and allowed metadata field assertions PASS |
+| Missing key | 401 | `INVALID_API_KEY`; rejection PASS |
+| Invalid key | Not recorded | Covered by isolated contract tests, not this deployed excerpt |
+
+The configured-key and missing-key checks passed. The catalog count is a snapshot, not a fixed requirement. The internal check does not establish successful requests from the partners' own networks, nor confirm their applications consume the catalog. Never print the actual keys, JWTs, or private account records. Preserve the original terminal output in the private evidence folder.
 
 For each execution, append a record using this format:
 
