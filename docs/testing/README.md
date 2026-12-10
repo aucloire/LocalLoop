@@ -120,7 +120,7 @@ The inventory at the baseline contains 31 backend test files, 3 integration test
 
 ## 3. Manual functional and integration test matrix
 
-The following is a reproducible plan, not fabricated execution evidence. The operator has reported successful deployment, isolated seeding/poster generation, general Expo Go checks and broad integration checks. Individual case outcomes, screenshots and device details have not been supplied to this document; every case starts `NOT RUN` in the case-level record below. Update only after checking the exact scenario. Use the evidence filename convention `<TEST-ID>-<description>.png` (or `.txt` for sanitized logs).
+The following is a reproducible plan, not fabricated execution evidence. The operator has reported successful deployment, isolated seeding/poster generation, general Expo Go checks and broad integration checks. A subsequent operator-completed tracker records 38 reported passes and identifies screenshot filenames. The images themselves were not supplied for review; the reported passes are not independently verified case-level results. The mobile cancellation action was reported unavailable and its absence was confirmed in the inspected event overview source. Use `REPORTED` for operator-reported passes pending review, `BLOCKED` for that mobile gap, and `NOT RUN` for unexecuted cases. Use `<TEST-ID>-<description>.jpg` or `.png` for screenshots and `.txt` for sanitized logs.
 
 For a freshly seeded environment, `localloop.demo.participant01@example.com` and `localloop.demo.organizer01@example.com` are the primary demo accounts. Other organizer suffixes `02` through `08` provide additional draft and cancellation scenarios; all eight organizer accounts share the operator-selected demo password. Obtain passwords privately. `Badminton Social Doubles` is the fictional full-capacity scenario; its initial primary participant is already waitlisted. Check the current date, event state, and existing registration before each test; use a fresh isolated fixture if a seeded event has ended or the primary participant has already registered.
 
@@ -128,43 +128,43 @@ For a freshly seeded environment, `localloop.demo.participant01@example.com` and
 
 | ID | Procedure | Acceptance criterion | Status |
 | --- | --- | --- | --- |
-| AUTH-01 | Log in with a valid fictional participant, then organizer | Correct role-specific dashboard opens in each case | NOT RUN |
-| AUTH-02 | Enter an incorrect password once | Clear error, no authenticated session | NOT RUN |
-| AUTH-03 | Restart app after login, then log out and restart | Valid session restored; logout removes access | NOT RUN |
-| AUTH-04 | Register a disposable account; repeat the email | Valid account can log in; duplicate rejected | NOT RUN |
+| AUTH-01 | Log in with a valid fictional participant, then organizer | Correct role-specific dashboard opens in each case | REPORTED |
+| AUTH-02 | Enter an incorrect password once | Clear error, no authenticated session | REPORTED |
+| AUTH-03 | Restart app after login, then log out and restart | Valid session restored; logout removes access | REPORTED |
+| AUTH-04 | Register a disposable account; repeat the email | Valid account can log in; duplicate rejected | REPORTED |
 | AUTH-05 | With a participant token, attempt organizer-only API on isolated data | Access denied; no event changes | NOT RUN |
-| PRT-01 | Open Discover and Explore on the populated dataset | Published titles and posters render; drafts not public | NOT RUN |
-| PRT-02 | Apply search, category, date and location filters; clear filters | Results match selected filters; reset works | NOT RUN |
-| PRT-03 | Save an upcoming event, restart the app, then unsave | Local saved state persists on the same device; removal works | NOT RUN |
-| PRT-04 | Register for an upcoming open event with free capacity using an unregistered account | Confirmed result and My Events entry | NOT RUN |
-| PRT-05 | Attempt registration twice on the same fixture | No duplicate active registration | NOT RUN |
-| PRT-06 | Join an upcoming full waitlist-enabled fixture | Waitlisted result; Waitlist tab reflects it | NOT RUN |
-| PRT-07 | Attempt registration outside the allowed window or after completion | Registration unavailable/rejected; no new record | NOT RUN |
-| PRT-08 | Register with a valid interest option and explicit consent | Valid answer submitted with the correct question ID | NOT RUN |
-| PRT-09 | Select an answer but leave consent unchecked; register on another fixture | Registration succeeds without submitting the answer | NOT RUN |
-| PRT-10 | Register on an event without questions or with questionnaire load failure | Registration remains possible without optional answers | NOT RUN |
-| PRT-11 | Reconfirm attending, unsure or not attending on eligible registration | Intent persisted separately from actual attendance | NOT RUN |
-| PRT-12 | Cancel a disposable registration via confirmation screen | Correct cancelled state and updated capacity/roster | NOT RUN |
+| PRT-01 | Open Discover and Explore on the populated dataset | Published titles and posters render; drafts not public | REPORTED |
+| PRT-02 | Apply search, category, date and location filters; clear filters | Results match selected filters; reset works | REPORTED |
+| PRT-03 | Save an upcoming event, restart the app, then unsave | Local saved state persists on the same device; removal works | REPORTED |
+| PRT-04 | Register for an upcoming open event with free capacity using an unregistered account | Confirmed result and My Events entry | REPORTED |
+| PRT-05 | Attempt registration twice on the same fixture | No duplicate active registration | REPORTED |
+| PRT-06 | Join an upcoming full waitlist-enabled fixture | Waitlisted result; Waitlist tab reflects it | REPORTED |
+| PRT-07 | Attempt registration outside the allowed window or after completion | Registration unavailable/rejected; no new record | REPORTED |
+| PRT-08 | Register with a valid interest option and explicit consent | Valid answer submitted with the correct question ID | REPORTED |
+| PRT-09 | Select an answer but leave consent unchecked; register on another fixture | Registration succeeds without submitting the answer | REPORTED |
+| PRT-10 | Register on an event without questions or with questionnaire load failure | Registration remains possible without optional answers | REPORTED |
+| PRT-11 | Reconfirm attending, unsure or not attending on eligible registration | Intent persisted separately from actual attendance | REPORTED |
+| PRT-12 | Cancel a disposable registration via confirmation screen | Correct cancelled state and updated capacity/roster | REPORTED |
 | PRT-13 | Generate an eligible waitlist offer in an isolated fixture; accept before expiry | Offer acceptance produces the correct registration state; expired/invalid offers rejected | NOT RUN |
-| PRT-14 | Open notifications, mark one read, reopen | Correct recipient's messages and unread count | NOT RUN |
-| PRT-15 | View past participation and checked-in fixture | Past state and stored attendance display correctly | NOT RUN |
+| PRT-14 | Open notifications, mark one read, reopen | Correct recipient's messages and unread count | REPORTED |
+| PRT-15 | View past participation and checked-in fixture | Past state and stored attendance display correctly | REPORTED |
 
 ### Organizer flows
 
 | ID | Procedure | Acceptance criterion | Status |
 | --- | --- | --- | --- |
-| ORG-01 | Create a draft with valid fields; reopen | Same draft persists, no duplicate event | NOT RUN |
-| ORG-02 | Try invalid capacity, past start and end before start | Form rejects invalid input | NOT RUN |
-| ORG-03 | Upload a permitted image, adjust framing, save and reopen | Poster and framing persist; public poster renders after publish | NOT RUN |
-| ORG-04 | Add interest question with 2–6 distinct options; save and reopen | Prompt and options persist | NOT RUN |
-| ORG-05 | Add more questions across draft saves; attempt a fourth and duplicates | Limit three; invalid options/prompts rejected | NOT RUN |
-| ORG-06 | Publish a valid draft; browse as participant | Published event becomes discoverable; questions available; draft-only configuration frozen | NOT RUN |
-| ORG-07 | Modify an allowed field of a disposable published future event | Changes persist; affected participants receive appropriate update | NOT RUN |
-| ORG-08 | Inspect roster and reconfirmation summary; request reminders | Counts match fixture; repeated reminder does not duplicate notifications | NOT RUN |
-| ORG-09 | Check in eligible confirmed participant; retry | Attendance recorded once; duplicate does not inflate counts | NOT RUN |
-| ORG-10 | View ended event's audience summary/evidence | Attendance and no-show calculations match known records | NOT RUN |
-| ORG-11 | Compare consented groups with fewer than five vs sufficient counts per nonempty option | Small groups suppressed; eligible groups show aggregates, never raw answers | NOT RUN |
-| ORG-12 | Cancel a disposable event | Event removed from public catalog; relevant participants notified | NOT RUN |
+| ORG-01 | Create a draft with valid fields; reopen | Same draft persists, no duplicate event | REPORTED |
+| ORG-02 | Try invalid capacity, past start and end before start | Form rejects invalid input | REPORTED |
+| ORG-03 | Upload a permitted image, adjust framing, save and reopen | Poster and framing persist; public poster renders after publish | REPORTED |
+| ORG-04 | Add interest question with 2–6 distinct options; save and reopen | Prompt and options persist | REPORTED |
+| ORG-05 | Add more questions across draft saves; attempt a fourth and duplicates | Limit three; invalid options/prompts rejected | REPORTED |
+| ORG-06 | Publish a valid draft; browse as participant | Published event becomes discoverable; questions available; draft-only configuration frozen | REPORTED |
+| ORG-07 | Modify an allowed field of a disposable published future event | Changes persist; affected participants receive appropriate update | REPORTED |
+| ORG-08 | Inspect roster and reconfirmation summary; request reminders | Counts match fixture; repeated reminder does not duplicate notifications | REPORTED |
+| ORG-09 | Check in eligible confirmed participant; retry | Attendance recorded once; duplicate does not inflate counts | REPORTED |
+| ORG-10 | View ended event's audience summary/evidence | Attendance and no-show calculations match known records | REPORTED |
+| ORG-11 | Compare consented groups with fewer than five vs sufficient counts per nonempty option | Small groups suppressed; eligible groups show aggregates, never raw answers | REPORTED |
+| ORG-12 | Cancel a disposable event | Event removed from public catalog; relevant participants notified | BLOCKED (mobile cancellation action missing) |
 | ORG-13 | Attempt owner-only operation on another organizer's fixture via API | Forbidden; data unchanged | NOT RUN |
 
 ### Live partner and utility integrations
@@ -173,15 +173,15 @@ Use organizer credentials privately. Select a future schedule within the provide
 
 | ID | Procedure | Acceptance criterion | Status |
 | --- | --- | --- | --- |
-| INT-01 | Open Choose from CourtSlot; change facility type; page if possible | Actual provider catalog and filtering returned | NOT RUN |
-| INT-02 | Open facility detail for selected date/time | Actual unit slots, status, capacity and freshness shown; empty slots handled distinctly | NOT RUN |
-| INT-03 | Select open facility, save draft, reopen | Facility ID/location persist; no reservation created | NOT RUN |
-| INT-04 | Resolve public venue address via Geoapify | Candidate list, attribution and explicit selection | NOT RUN |
-| INT-05 | Select candidate; edit address manually; save/reopen | Valid selection retained; manual change clears stale coordinates/facility association | NOT RUN |
-| INT-06 | Set outdoor venue with coordinates and in-range schedule; open Environmental conditions | AERIVA assessment shows actual readings/status and timestamps | NOT RUN |
-| INT-07 | Request recommended time | Actual recommendation or explicit insufficient-data result; schedule unchanged | NOT RUN |
-| INT-08 | Choose date far beyond forecast horizon | Clear out-of-range/insufficient-data state; event form remains usable | NOT RUN |
-| INT-09 | Set indoor venue or online format | Environmental planning disabled or not applicable | NOT RUN |
+| INT-01 | Open Choose from CourtSlot; change facility type; page if possible | Actual provider catalog and filtering returned | REPORTED |
+| INT-02 | Open facility detail for selected date/time | Actual unit slots, status, capacity and freshness shown; empty slots handled distinctly | REPORTED |
+| INT-03 | Select open facility, save draft, reopen | Facility ID/location persist; no reservation created | REPORTED |
+| INT-04 | Resolve public venue address via Geoapify | Candidate list, attribution and explicit selection | REPORTED |
+| INT-05 | Select candidate; edit address manually; save/reopen | Valid selection retained; manual change clears stale coordinates/facility association | REPORTED |
+| INT-06 | Set outdoor venue with coordinates and in-range schedule; open Environmental conditions | AERIVA assessment shows actual readings/status and timestamps | REPORTED |
+| INT-07 | Request recommended time | Actual recommendation or explicit insufficient-data result; schedule unchanged | REPORTED |
+| INT-08 | Choose date far beyond forecast horizon | Clear out-of-range/insufficient-data state; event form remains usable | REPORTED |
+| INT-09 | Set indoor venue or online format | Environmental planning disabled or not applicable | REPORTED |
 | INT-10 | Simulate timeout, invalid response, missing key and 429 using automated tests/local mock | Bounded retry, explicit degraded state; no fabricated readings/availability | NOT RUN (manual); controlled automated suite PASS |
 | INT-11 | Authorized partner calls `/api/public/events` using its own key; repeat once without key on test service | Published metadata only, no personal records; missing key rejected | NOT RUN |
 
@@ -195,7 +195,7 @@ Capture actual provider `source`, `status`, `cached`, `reason` and relevant time
 | SEC-02 | Data minimization, optional consent, withdrawal and aggregate suppression | Audience tests; verify no individual answers in organizer/partner outputs |
 | SEC-03 | Provider credential separation and HTTPS | Controlled integration tests; check configuration without printing secrets |
 | REL-01 | Core and integration health via gateway | CI smoke PASS; record live endpoint status/time separately |
-| REL-02 | SQLite integrity and referential integrity | Run integrity and FK checks against a verified backup, not a live-write stress test |
+| REL-02 | SQLite integrity and referential integrity | PASS on a consistent production snapshot; see recorded measurements below |
 | REL-03 | Migration and repeat seed safety | CI and seed tests PASS; rehearse on disposable DB; check poster file count and rerun behavior |
 | REL-04 | Backup and recovery | Automated deployment failure-path tests PASS; rehearse restore on isolated copy, not production |
 | REL-05 | External fault tolerance | Controlled HTTP contract tests PASS; distinguish live provider success from fallback |
@@ -407,6 +407,26 @@ The table preserves all 30 recorded observations from the CSV; every response st
 | 9 | 885.68 / 885.36 | 234.82 / 234.67 | 425.99 / 367.49 |
 | 10 | 205.42 / 205.28 | 335.85 / 335.70 | 534.90 / 428.35 |
 
+#### REL-02 — production snapshot integrity
+
+Source: operator-supplied STB terminal output, `2026-12-09T12:08:08+00:00` (19:08:08 WIB). The assessment held the deployment lock, used the SQLite backup API with a read-only production connection, and checked the resulting snapshot. No restore was attempted.
+
+| Measurement | Actual result |
+| --- | --- |
+| Deployed release | `deploy-c017196eddae4f53c179d763f3c92fa664ef6299` |
+| SQLite version | 3.46.1 |
+| `PRAGMA integrity_check` | `ok` |
+| `PRAGMA foreign_key_check` | 0 violations |
+| Migration history | 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 |
+| Schema version | 10 |
+| Snapshot verification | PASS |
+| Snapshot filename | `localloop-20261209T120808Z.sqlite3` |
+| Snapshot size / permissions | 356 KiB (rounded `ls -lh` output); `-rw-------` |
+| SHA-256 | `2fccb465d6ddadd81947b4a6cf7c9c6d81e46efb20551942b4870803d5256263` |
+| Core and integration health after backup | Both returned `{"status":"ok"}` |
+
+**Outcome: PASS for REL-02.** The supplied output verifies the snapshot's structural and referential integrity, migration history, and service health after backup. It does not prove every business invariant, continuous availability, an off-device backup, or a successful restore. Retain the private snapshot separately from the repository and record an isolated restore rehearsal if performed. Do not publish the SQLite file.
+
 #### Assessment completion status
 
 | Measurement | Status / observed result | Evidence source |
@@ -415,15 +435,83 @@ The table preserves all 30 recorded observations from the CSV; every response st
 | PERF-02 Container and host resources | Recorded; two container snapshots and one host snapshot | Operator-supplied `docker stats`, `free -h`, `df -h` |
 | PERF-03 Poster storage and delivery | Storage recorded; delivery timing NOT RUN | Operator-supplied `find`, `du -sh` |
 | REL-01 Live service health | CI smoke PASS; 20 internal gateway Core health probes HTTP 200; public curl Core/integration health HTTP 200; initial Python probe FAIL retained | CI evidence in Section 2, operator gateway logs, public curl response and retest CSV |
-| REL-02 Backup integrity and foreign-key check | NOT RUN in retained assessment evidence | — |
-| UX-01 Manual functional observations and startup/visual evaluation | NOT RUN at case-evidence level; device configuration recorded | Operator reported no case-specific observations in this assessment |
+| REL-02 Backup integrity and foreign-key check | PASS; consistent snapshot, integrity ok, 0 FK violations, schema 10; both services healthy after backup | Operator terminal output, 2026-12-09 12:08 UTC |
+| UX-01 Manual functional observations and startup/visual evaluation | 38/44 operator-reported passes; 1 blocked; 5 not run; screenshot review pending | Operator tracker and filename index in Section 5 |
 | APK-01 Standalone Android operation | NOT RUN | — |
 
-These records are suitable for a descriptive evaluation of observed resource use, successful public HTTPS timing and the client-specific access discrepancy. The exact cause of the initial access failure is not established. No performance SLA, peak-load headroom, independent uptime estimate, or case-level mobile pass rate is established. All manual test matrix statuses remain unchanged until individual outcomes are recorded.
+These records are suitable for a descriptive evaluation of observed resource use, successful public HTTPS timing and the client-specific access discrepancy. The exact cause of the initial access failure is not established. No performance SLA, peak-load headroom, independent uptime estimate, or case-level mobile pass rate is established. Manual case reports are tracked separately from independently reviewed evidence. No verified device pass rate is established.
 
 ## 5. Manual evidence and release regression
 
-Suggested evidence references: `AUTH-01-login.png`, `PRT-01-discover.png`, `PRT-06-waitlist.png`, `PRT-08-consent.png`, `ORG-04-questions.png`, `ORG-10-audience.png`, `INT-02-availability.png`, `INT-04-geocoding.png`, `INT-06-assessment.png`, `INT-07-recommendation.png`, `REL-01-health.txt`, `PERF-01-latency.txt`, `PERF-02-resources.txt`. These are naming examples, not existing files. Keep the evidence index in this document or a private shared location accessible to reviewers.
+### Operator-reported mobile execution and evidence index
+
+On 10 December 2026 the operator supplied tracker outcomes and 37 local JPEG filenames. The underlying images are not included or independently inspected. The previously recorded device is Xiaomi 13T / Android 16 / Expo Go 58.0.5 on Wi-Fi; the exact per-case execution times, mobile commit and network for each screenshot were not supplied. The deployment revision in REL-02 is not proof of the mobile checkout revision. Store sanitized images in the team’s private evidence folder and reference the exact names below. No local absolute paths or account secrets belong in Git.
+
+The tracker records 38 reported passes (86.4% of 44 planned cases), one blocked mobile case, and five not run. This is a reported completion figure, not an independently verified pass rate. INT-10 already has a passing controlled automated baseline, but no separate manual execution. ORG-12 was originally marked not run; the operator subsequently reported the unavailable cancel action, so it is recorded as blocked.
+
+| Test ID | Reported evidence filename(s) / limitation |
+| --- | --- |
+| AUTH-01 | `AUTH-01-organizer-dashboard.jpg`, `AUTH-01-participant-dashboard.jpg` |
+| AUTH-02 | `AUTH-02-invalid-login.jpg` |
+| AUTH-03 | `AUTH-03-session-restored.jpg` |
+| AUTH-04 | `AUTH-04-duplicate-email.jpg` |
+| INT-01 | `INT-01-facilities.jpg` |
+| INT-02 | `INT-02-availability.jpg` |
+| INT-03 | `INT-03-facility-selected.jpg` |
+| INT-04 | `INT-04-geocoding.jpg` |
+| INT-05 | `INT-05-location.jpg` |
+| INT-06 | `INT-06-assessment.jpg` |
+| INT-07 | `INT-07-recommendation.jpg` |
+| INT-08 | `INT-08-forecast-fallback.jpg` |
+| INT-09 | `INT-09-not-applicable.jpg` |
+| ORG-01 | `ORG-01-draft.jpg` |
+| ORG-02 | `ORG-02-validation.jpg` |
+| ORG-03 | `ORG-03-poster.jpg` |
+| ORG-04 | `ORG-04-questions.jpg` |
+| ORG-05 | `ORG-05-question-limit.jpg` |
+| ORG-06 | `ORG-06-published.jpg` |
+| ORG-07 | `ORG-07-event-updated.jpg` |
+| ORG-08 | `ORG-08-reconfirmation.jpg` |
+| ORG-09 | `ORG-09-checkin.jpg` |
+| ORG-10 | Reported pass; no corresponding audience overview filename supplied. |
+| ORG-11 | `ORG-11-interest-privacy.jpg` |
+| PRT-01 | `PRT-01-discover.jpg`, `PRT-01-explore.jpg` |
+| PRT-02 | `PRT-02-filters.jpg` |
+| PRT-03 | `PRT-03-saved-events.jpg` |
+| PRT-04 | `PRT-04-registration-confirmed.jpg` |
+| PRT-05 | `PRT-05-duplicate-registration.jpg` |
+| PRT-06 | `PRT-06-waitlist.jpg` |
+| PRT-07 | `PRT-07-registration-closed.jpg` |
+| PRT-08 | `PRT-08-interest-consent.jpg` |
+| PRT-09 | Operator proposes reusing `PRT-04-registration-confirmed.jpg`; result-screen evidence only, not independent evidence of consent or absent questions. |
+| PRT-10 | Operator proposes reusing `PRT-04-registration-confirmed.jpg`; result-screen evidence only, not independent evidence of consent or absent questions. |
+| PRT-11 | `PRT-11-reconfirmation.jpg` |
+| PRT-12 | `PRT-12-cancellation.jpg` |
+| PRT-14 | `PRT-14-notifications.jpg` |
+| PRT-15 | `PRT-15-past-participation.jpg` |
+
+A generic confirmation screenshot can illustrate PRT-04, PRT-09 and PRT-10, but it cannot distinguish their inputs or prove that optional answers were omitted. Retain the existing frontend/backend consent assertions and collect separate pre-submit screenshots or sanitized request evidence if case-specific verification is required. Similarly, a privacy screenshot does not prove the full suppression algorithm; cite the automated audience tests for that assertion.
+
+### Outstanding cases and reproducible checks
+
+Run the following from the repository root using the installed development dependencies from Section 2. These commands use test fixtures and mocked provider responses, not production mutations. Record new outputs separately; the historical CI run in Section 2 already covers these suites.
+
+```powershell
+python -m pytest backend/tests/test_organizer_api.py -k "test_unauthed_and_participant_cannot_create_or_publish or test_another_organizer_cannot_publish_event" -v
+python -m pytest backend/tests/test_reconfirmation_offer_api.py -k "test_offer_acceptance_confirms_recipient_and_is_idempotent or test_expired_offer_transitions_and_allocates_to_next_waiting_user or test_other_participant_cannot_accept_or_discover_offer or test_cancelled_offer_cannot_be_accepted" -v
+python -m pytest backend/tests/test_notifications_api.py -k test_event_cancellation_notifies_active_users_exactly_once -v
+python -m pytest integration/tests -v
+python -m pytest backend/tests/test_partner_catalog_api.py -v
+```
+
+| ID | Current disposition / next verification |
+| --- | --- |
+| AUTH-05 | Not run separately; organizer API test proves participant create/publish rejection (403) on isolated fixtures. |
+| PRT-13 | Not run on device; offer acceptance, expiry, authorization and idempotence covered by controlled tests. |
+| ORG-12 | Blocked on mobile: `EventOverviewScreen.tsx` has no cancel action; Core `POST /api/events/{event_id}/cancel` accepts a nonblank reason (1–500 characters). Notification cancellation is covered by automated tests. Retest the UI after the mobile action is implemented; do not cancel existing shared events for evidence. |
+| ORG-13 | Not run separately; organizer API test proves non-owner publication rejection (403) using isolated fixtures. |
+| INT-10 | Automated baseline PASS; run integration tests locally to capture fresh fault-injection evidence. Never induce provider outages or quota exhaustion in production. |
+| INT-11 | Not run separately; partner catalog tests cover valid keys, missing/invalid keys, published-only visibility and no individual data. A live authorized read-only request and missing-key rejection must be recorded separately to establish deployed catalog behavior. |
 
 For each execution, append a record using this format:
 
