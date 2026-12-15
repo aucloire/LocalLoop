@@ -4,10 +4,16 @@ import { readFileSync } from 'node:fs';
 import { theme } from '../src/theme.ts';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
-test('Inter Regular and Bold are loaded before auth screens render', () => {
+test('Inter Regular, Medium and Bold are loaded for launch and auth screens', () => {
   const root = read('../app/_layout.tsx');
-  assert.match(root, /useFonts\(\{ Inter_400Regular, Inter_700Bold \}\)/);
+  const fontMap = root.match(/useFonts\(\s*\{([^}]+)\}\s*\)/);
+  assert.ok(fontMap, 'Root layout must load the bundled Inter fonts');
+  const fonts = fontMap[1].split(',').map(font => font.trim());
+  for (const font of ['Inter_400Regular', 'Inter_500Medium', 'Inter_700Bold']) {
+    assert.ok(fonts.includes(font), `Missing loaded font: ${font}`);
+  }
   assert.equal(theme.fontRegular, 'Inter_400Regular');
+  assert.equal(theme.fontMedium, 'Inter_500Medium');
   assert.equal(theme.fontBold, 'Inter_700Bold');
 });
 test('authentication fields match Figma 15px and 7px spacing', () => {

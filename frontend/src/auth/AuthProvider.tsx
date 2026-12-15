@@ -44,7 +44,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           await SecureStore.deleteItemAsync(STORAGE_KEY);
           setState({ kind: 'signedOut' });
         } else {
-          // Do not use an unverified cached role when the backend is unreachable.
           setState({ kind: 'offline', message: 'Could not verify your session. Check your connection and try again.' });
         }
       }
@@ -64,7 +63,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signUp = useCallback(async (fullName: string, email: string, password: string, role: Role) => {
-    // Account creation does not return a token. Perform a real login afterward.
     await registerAccount(fullName, email, password, role);
     try { await signIn(email, password); }
     catch { throw new AccountCreatedButLoginFailed(); }

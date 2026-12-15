@@ -1,17 +1,51 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Text, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useFonts, Inter_400Regular, Inter_700Bold } from '@expo-google-fonts/inter';
+import { useFonts, Inter_400Regular, Inter_500Medium, Inter_700Bold } from '@expo-google-fonts/inter';
+import * as SplashScreen from 'expo-splash-screen';
 import { AuthProvider, useAuth } from '../src/auth/AuthProvider';
 import { ScreenLoading } from '../src/ui/Elements';
+import { LaunchScreen } from '../src/ui/LaunchScreen';
 import { theme } from '../src/theme';
 import { SavedEventsProvider } from '../src/participant/SavedEvents';
 
+void SplashScreen.preventAutoHideAsync().catch(() => {});
+
+const MINIMUM_LAUNCH_MS = 800;
+
 function GuardedStack() {
   const { state } = useAuth();
-  const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_700Bold });
-  if (!fontsLoaded && !fontError) return <ScreenLoading />;
-  if (fontError) throw fontError;
+  const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_700Bold });
+  const [launchReady, setLaunchReady] = useState(false);
+  const [minimumElapsed, setMinimumElapsed] = useState(false);
+  const [startupFinished, setStartupFinished] = useState(false);
+  const onLaunchReady = useCallback(() => setLaunchReady(true), []);
+
+  useEffect(() => {
+    if (!launchReady) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    void SplashScreen.hideAsync().catch(() => {}).then(() => {
+      if (active) timer = setTimeout(() => setMinimumElapsed(true), MINIMUM_LAUNCH_MS);
+    });
+    return () => { active = false; if (timer !== undefined) clearTimeout(timer); };
+  }, [launchReady]);
+  useEffect(() => {
+    if (minimumElapsed && state.kind !== 'loading') setStartupFinished(true);
+  }, [minimumElapsed, state.kind]);
+  useEffect(() => {
+    if (fontError) void SplashScreen.hideAsync().catch(() => {});
+  }, [fontError]);
+
+  if (fontError) return <View style={{ flex: 1, backgroundColor: theme.cream, justifyContent: 'center', padding: 24 }}>
+    <StatusBar style="dark" />
+    <Text accessibilityRole="alert" style={{ color: theme.ink, textAlign: 'center' }}>
+      LocalLoop could not load its fonts. Please restart the app.
+    </Text>
+  </View>;
+  if (!fontsLoaded) return null;
+  if (!startupFinished) return <LaunchScreen onReady={onLaunchReady} />;
   if (state.kind === 'loading') return <ScreenLoading />;
   return <SavedEventsProvider>
     <StatusBar style="dark" />

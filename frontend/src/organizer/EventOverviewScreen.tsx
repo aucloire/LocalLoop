@@ -16,7 +16,6 @@ const links = [
   { title: 'Audience Insights', detail: 'Review registrations and attendance', route: 'audience' },
 ] as const;
 
-// Keep destructive intent and its request lock local to this action.
 function EventCancellation({ event, token, onCancelled }: {
   event: OrganizerEvent; token: string; onCancelled(): void;
 }) {

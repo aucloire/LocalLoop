@@ -94,8 +94,6 @@ test('backdrop is always dimmed and stationary; only the sheet slides', () => {
   const sheet = readFileSync(new URL('../src/participant/FilterSheets.tsx', import.meta.url), 'utf8');
   assert.match(sheet, /animationType="none"/);
   assert.doesNotMatch(sheet, /animationType="slide"/);
-  // A fixed full-screen backdrop is more reliable on Android than an animated overlay
-  // whose native-driver opacity may not be attached when a transparent Modal first mounts.
   assert.match(sheet, /backdrop: \{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba\(17,38,50,0\.42\)' \}/);
   assert.doesNotMatch(sheet, /opacity: dimOpacity/);
   assert.match(sheet, /transform: \[\{ translateY: sheetOffset \}\]/);

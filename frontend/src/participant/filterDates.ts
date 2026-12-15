@@ -56,7 +56,6 @@ export function dateBounds(date: DateFilter = 'any', now = new Date()): { from: 
   }
   if (date === 'weekend') {
     const weekday = new Date(`${today}T00:00:00.000Z`).getUTCDay();
-    // Monday–Friday: upcoming Saturday/Sunday; Saturday: this weekend; Sunday: today only.
     const start = weekday === 0 ? today : shiftDay(today, (6 - weekday + 7) % 7);
     const days = weekday === 0 ? 1 : 2;
     return { from: jakartaMidnightUtc(start), before: jakartaMidnightUtc(shiftDay(start, days)) };
@@ -84,7 +83,6 @@ export function dateLabel(date: DateFilter): string {
 }
 
 export function calendarDays(year: number, month: number): (string | null)[] {
-  // month is zero-based; Monday is the first weekday in the visual grid.
   const first = new Date(Date.UTC(year, month, 1));
   const offset = (first.getUTCDay() + 6) % 7;
   const count = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();

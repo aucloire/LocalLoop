@@ -20,9 +20,6 @@ type SheetProps = { visible: boolean; title: string; subtitle: string; onClose()
 function FilterSheet({ visible, title, subtitle, onClose, children, footer }: SheetProps) {
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  // Keep the native Modal stationary and animate only the sheet.
-  // The full-screen dimmer is a fixed background on the modal content rather than
-  // a separate animated layer, so it is visible reliably in Expo Go on Android.
   const [mounted, setMounted] = useState(visible);
   const progress = useRef(new Animated.Value(visible ? 1 : 0)).current;
   useEffect(() => {
@@ -34,7 +31,6 @@ function FilterSheet({ visible, title, subtitle, onClose, children, footer }: Sh
       useNativeDriver: true,
     });
     animation.start(({ finished }) => {
-      // Keep the Modal mounted while the closing animation completes.
       if (finished && !visible) setMounted(false);
     });
     return () => animation.stop();
@@ -117,8 +113,6 @@ export function DateFilterSheet({ visible, value, onClose, onApply }: {
     if (typeof value === 'string') {
       setMode(value); setStart(null); setEnd(null); setMonth(monthFor(currentDay));
     } else {
-      // A previously chosen date may be in the past when the sheet opens again.
-      // Keep the future portion of a range; never preselect past calendar days.
       const futureEnd = canSelectDay(value.end, currentDay);
       const futureStart = futureEnd ? (canSelectDay(value.start, currentDay) ? value.start : currentDay) : null;
       setMode('custom'); setStart(futureStart); setEnd(futureEnd ? value.end : null);

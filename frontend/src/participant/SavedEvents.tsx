@@ -24,7 +24,6 @@ export function SavedEventsProvider({ children }: { children: React.ReactNode })
   const toggle = useCallback(async (id: number) => {
     if (!key) return;
     const next = ids.includes(id) ? ids.filter(v => v !== id) : [id, ...ids].slice(0, 50);
-    // Update only after persistence succeeds, so the heart always reflects stored state.
     await SecureStore.setItemAsync(key, JSON.stringify(next));
     setIds(next);
   }, [ids, key]);

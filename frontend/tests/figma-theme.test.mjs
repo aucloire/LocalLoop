@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { theme } from '../src/theme.ts';
 
-// Values inspected directly in Figma: Final Screens A01/A02 and Components.
 test('screen, typography and component palette matches Figma', () => {
   assert.equal(theme.cream, '#FFFBF3');
   assert.equal(theme.ink, '#243B4A');
