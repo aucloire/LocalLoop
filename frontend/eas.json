@@ -1,0 +1,16 @@
+{
+  "build": {
+    "submission": {
+      "distribution": "internal",
+      "developmentClient": false,
+      "environment": "production",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://localloop.stei.fun",
+        "EXPO_PUBLIC_INTEGRATION_API_URL": "https://localloop.stei.fun"
+      }
+    }
+  }
+}
