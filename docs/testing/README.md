@@ -506,6 +506,59 @@ For each execution, append a record using this format:
 
 After producing the Android release APK, record its version, source commit and SHA-256 (PowerShell: `Get-FileHash -Algorithm SHA256 .\Aplikasi_Release.apk`). Install on an authorized Android device, stop Metro and confirm startup, authentication, posters, registration, organizer management, external integrations, session persistence and logout over mobile data. Retest relevant cases from the matrix with `APK` in the environment field; Expo Go results are not automatically release results. Record the actual APK distribution link only after a successful build and installation.
 
+
+### Android release regression — 15 December 2026
+
+This supplemental record preserves the earlier Expo Go baseline and historical `APK-01` pending entry. The first standalone build exhibited a blank screen during live login/logout transitions; reopening the app restored the expected screen. Navigation changes and diagnostic runs followed. Production Expo Go bundle delivery was inconsistent, so the earlier experiments do not isolate the root cause. The corrected standalone APK was subsequently reported successful by the operator, with the diagnostic header removed.
+
+| Release attribute | Recorded value |
+| --- | --- |
+| Version / Android package | `0.1.0` / `fun.stei.localloop` |
+| Build profile / environment | `submission` / `production` |
+| Artifact type | Standalone Android APK, internal distribution |
+| API origins | `https://localloop.stei.fun` (Core and Context Integration) |
+| Test device | Xiaomi 13T / Android 16 (operator-reported) |
+| Release code reference | [`a572ac04738578787aadf8a0d063143a1b55aff7`](https://github.com/aucloire/LocalLoop/commit/a572ac04738578787aadf8a0d063143a1b55aff7), [PR #43](https://github.com/aucloire/LocalLoop/pull/43) |
+| Filename | `Aplikasi_Release.apk` |
+| Exact size | 98,523,433 bytes (93.96 MiB) |
+| SHA-256 | `bafe041bedfb7d6a8ed05d6b4d27438ee6fb65211994c8f38ac4ef40e10931f9` |
+| EAS build ID | [`697d3315-900e-452b-9489-4f6eaf68c129`](https://expo.dev/accounts/localloop-team/projects/localloop/builds/697d3315-900e-452b-9489-4f6eaf68c129) |
+| Android version code / Expo SDK | `1` / `58.0.0` |
+| EAS build time | 15 December 2026, 18:29:13–18:46:42 WIB (17 min 29 s) |
+| EAS build status | Finished |
+| Build fingerprint | `0a66c499311636b8e9a5bcae911c637f7c163bae` |
+| EAS application archive | [Final APK](https://expo.dev/artifacts/eas/gWCqucwTqhI8BqxxhQf2B0oGiF0cYb4_-dNulyiDovg.apk) |
+| Submission mirror | Pending publication |
+
+| ID | Acceptance scenario | Result |
+| --- | --- | --- |
+| APK-R01 | Application opens without Metro or Expo Go | PASS |
+| APK-R02 | Temporary diagnostic header is absent | PASS |
+| APK-R03 | Organizer login | PASS |
+| APK-R04 | Organizer logout | PASS |
+| APK-R05 | Participant login | PASS |
+| APK-R06 | Participant logout | PASS |
+| APK-R07 | Dashboard tabs and event details | PASS |
+| APK-R08 | Account registration | PASS |
+| APK-R09 | Android Back cannot access protected screens after logout | PASS |
+| APK-R10 | Authenticated session persists after restarting | PASS |
+
+#### Release evidence inventory
+
+The following filenames were supplied by the operator. Store reviewed, non-sensitive copies in `docs/testing/evidence/` before committing; the images have not been independently inspected.
+
+| Filename | Intended evidence |
+| --- | --- |
+| `APK-01-build-success.png` | Successful EAS build |
+| `APK-02-launcher-icon.jpg` | Installed application icon |
+| `APK-03-illustrated-splash.jpg` | Illustrated launch screen |
+| `APK-04-login.jpg` | Standalone login screen |
+| `APK-05-participant-discover.jpg` | Participant Discover |
+| `APK-06-organizer-dashboard.jpg` | Organizer Dashboard |
+| `APK-07-account-registration.jpg` | Account registration |
+
+Source: operator-confirmed standalone APK acceptance checklist, final file size and PowerShell SHA-256 output, and evidence filename inventory supplied on 15 December 2026. All ten scenarios were reported as passed. The EAS build listing subsequently supplied by the operator confirms the final build ID, source commit, version code, fingerprint, archive URL, and build times. Exact per-case timestamps and network conditions were not supplied. The checksum was transcribed from the operator's output, not recomputed from the binary by the documentation author. This record is not an independent device run or a claim that every earlier functional/integration test was repeated on the APK. Screenshots support visible states rather than proving all assertions. The initial EAS build `8f1aad35-4b55-4e73-acd4-d817ddfee40c` (commit `756781a1521d9e697448772081e0d69e9c135e2b`) completed compilation at 16:19:01 WIB on 15 December 2026 but failed live authentication acceptance. Do not distribute that superseded APK. The EAS archive link identifies the corrected build; its long-term availability and the submission mirror have not been verified.
+
 ## 6. Evaluation boundaries
 
 - Demo catalog entries mix public event listings and fictional scenarios. Participation, capacities and original unofficial poster artwork are simulated; these are not real organizer attendance statistics or official ticket registration.
