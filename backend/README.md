@@ -35,17 +35,20 @@ Local base URL: `http://127.0.0.1:8765`. Production: `https://localloop.stei.fun
 | Area | Representative endpoints |
 | --- | --- |
 | Health | `GET /api/health` |
-| Accounts | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/users/me` |
+| Accounts and profile | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `GET /api/users/me`, `PATCH /api/users/me` |
 | Public catalog | `GET /api/events`, `GET /api/events/{event_id}` |
-| Organizer | `GET /api/organizer/events`, `GET /api/organizer/dashboard`, `POST /api/events` |
+| Organizer | `GET /api/organizer/events`, `GET /api/organizer/events/{event_id}`, `GET /api/organizer/dashboard`, `POST /api/events` |
 | Lifecycle | `PATCH /api/events/{event_id}`, `POST /api/events/{event_id}/publish`, `PATCH /api/events/{event_id}/published`, `POST /api/events/{event_id}/cancel` |
-| Participation | `POST /api/events/{event_id}/registrations`, `GET /api/registrations/me`, `DELETE /api/events/{event_id}/registrations/me` |
-| Attendance | `PATCH /api/events/{event_id}/reconfirmation/me`, `POST /api/events/{event_id}/checkins` |
-| Audience | `GET /api/events/{event_id}/audience-summary`, `GET /api/events/{event_id}/audience-evidence` |
-| Inbox | `GET /api/notifications/me`, `PATCH /api/notifications/me/{notification_id}/read` |
+| Participation | `POST /api/events/{event_id}/registrations`, `GET /api/registrations/me`, `GET /api/registrations/me/{registration_id}`, `DELETE /api/events/{event_id}/registrations/me` |
+| Seat offers | `GET /api/waitlist-offers/me`, `POST /api/waitlist-offers/{offer_id}/accept` |
+| Roster and attendance | `GET /api/events/{event_id}/participants`, `GET /api/events/{event_id}/participation-summary`, `PATCH /api/events/{event_id}/reconfirmation/me`, `POST /api/events/{event_id}/checkins` |
+| Interest questions | `POST /api/events/{event_id}/interest-questions`, `GET /api/events/{event_id}/interest-questions`, `GET /api/organizer/events/{event_id}/interest-questions` |
+| Audience | `GET /api/events/{event_id}/audience-summary`, `GET /api/events/{event_id}/audience-evidence`, `DELETE /api/registrations/me/{registration_id}/interest-answers` |
+| Inbox | `GET /api/notifications/me`, `PATCH /api/notifications/me/{notification_id}/read`, `POST /api/events/{event_id}/reconfirmation-reminders` |
+| Posters | `GET /api/events/{event_id}/poster`, `GET/PUT/DELETE /api/organizer/events/{event_id}/poster`, `PATCH /api/organizer/events/{event_id}/poster/framing` |
 | Partners | `GET /api/public/events`, `GET /api/public/events/{event_id}` |
 
-Public event reads do not require a user token. Mutations and private data require a valid `Authorization: Bearer <access_token>` with the appropriate role and ownership. Partner reads use a distinct `X-API-Key`. Password hashes use Argon2id; JWTs expire after one hour and there is no refresh-token flow. Capacity and waitlist rules are enforced on the server, not by trusting client state.
+Public event reads and account registration/login do not require a user token. Other mutations and private data require a valid `Authorization: Bearer <access_token>` with the appropriate role and ownership. Partner reads use a distinct `X-API-Key`. Password hashes use Argon2id; JWTs expire after one hour and there is no refresh-token flow. Authentication rate limits are enforced using SQLite-backed counters; exceeding a limit returns HTTP 429 with `Retry-After`. Capacity and waitlist rules are enforced on the server, not by trusting client state.
 
 Example public read:
 

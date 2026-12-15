@@ -1,6 +1,16 @@
 # Testing and evaluation
 
-This guide describes how to reproduce LocalLoop's automated tests, validate its mobile flows and external integrations, and assess its deployed services. It also records a versioned baseline of actual test results. Examples and acceptance criteria are not measurements.
+This guide describes how to reproduce LocalLoop's automated tests, validate its mobile flows and external integrations, and assess its deployed services. It preserves the 9 December historical baseline and subsequent regression records. Examples and acceptance criteria are not measurements.
+
+## Final verification summary
+
+As of 15 December 2026, the audited merged revision is [`9e852592842ae3cf153cbd23e4d2c0bcfef0fc0c`](https://github.com/aucloire/LocalLoop/commit/9e852592842ae3cf153cbd23e4d2c0bcfef0fc0c). The latest CI records show 488 passing Python tests on each of Python 3.11 and 3.12, and 92 passing frontend Node tests (580 cases across the two suites, without counting the Python version matrix twice). The final mobile dependency configuration uses Expo SDK 58, React Native 0.88.2 and React 19.3.0.
+
+- [Final automated verification](#final-automated-verification--15-december-2026): backend, mobile and container release checks passed.
+- [Android release regression](#android-release-regression--15-december-2026): corrected standalone APK; all ten acceptance scenarios were reported successful by the operator, not independently repeated by the documentation author.
+- Physical-device seat-offer acceptance, external partner-origin catalog requests, isolated restore rehearsal and poster delivery timing remain unverified. The submission mirror is not yet recorded.
+
+The original Expo Go baseline, failed initial APK and public-access probes are retained for traceability. CI success does not establish live STB deployment or external provider availability.
 
 - [Core development](../../backend/)
 - [Mobile development](../../frontend/)
@@ -44,6 +54,21 @@ The following results were read from the completed GitHub Actions job logs for t
 | AMD64/ARM64 image builds and isolated gateway smoke check | PASS; both health endpoints returned `{"status":"ok"}`; schema 10 | — | [Container release](https://github.com/aucloire/LocalLoop/actions/runs/48287326368), [publish job](https://github.com/aucloire/LocalLoop/actions/runs/48287326368/job/148246635900) |
 
 **Interpretation:** 569 executed cases across the combined Python suite (488) and mobile suite (81), all passing in the recorded runs. Python 3.11 and 3.12 execute the same suite; do not add them together as unique cases. Parametrized cases are included in the runner totals. The Python 3.11 log identifies a `StarletteDeprecationWarning` from `fastapi.testclient` concerning `httpx` with `starlette.testclient`; investigate dependency compatibility separately. There is no measured line/branch coverage percentage in this baseline. Mocked integration responses, source assertions and isolated CI smoke checks do not establish actual provider availability, device usability or production uptime.
+
+### Final automated verification — 15 December 2026
+
+The following results were retrieved from completed GitHub Actions jobs for merged revision [`9e852592842ae3cf153cbd23e4d2c0bcfef0fc0c`](https://github.com/aucloire/LocalLoop/commit/9e852592842ae3cf153cbd23e4d2c0bcfef0fc0c) (PR #43). The historical 9 December results above remain unchanged.
+
+| Check | Result | Duration | Evidence |
+| --- | --- | --- | --- |
+| Backend + integration, Python 3.11 | 488 passed, 1 warning | 71.75 s | [Job log](https://github.com/aucloire/LocalLoop/actions/runs/49537812188/job/152518677534) |
+| Backend + integration, Python 3.12 | 488 passed, 1 warning | 66.32 s | [Job log](https://github.com/aucloire/LocalLoop/actions/runs/49537812188/job/152518677008) |
+| Frontend Node tests | 92 passed, 0 failed, 0 skipped | 559.64972 ms | [Job log](https://github.com/aucloire/LocalLoop/actions/runs/49537812340/job/152518679278) |
+| TypeScript type-check and Expo dependency compatibility | PASS | — | [Expo checks](https://github.com/aucloire/LocalLoop/actions/runs/49537812340) |
+| SQLite migration, readiness and repeat migration | PASS; schema 10 | — | [Backend CI](https://github.com/aucloire/LocalLoop/actions/runs/49537812188) |
+| Container builds and isolated gateway smoke check | PASS; both health endpoints OK; schema 10 | — | [Container release](https://github.com/aucloire/LocalLoop/actions/runs/49537812283), [publish job](https://github.com/aucloire/LocalLoop/actions/runs/49537812283/job/152520264912) |
+
+The final total is 580 executed cases across the Python and mobile suites, 11 more than the historical baseline. These are runner counts, not line/branch coverage or a device pass rate. The successful [container release](https://github.com/aucloire/LocalLoop/releases/tag/deploy-9e852592842ae3cf153cbd23e4d2c0bcfef0fc0c) does not independently confirm installation on the STB.
 
 ### Reproduce automated tests
 
@@ -203,7 +228,7 @@ Capture actual provider `source`, `status`, `cached`, `reason` and relevant time
 | PERF-02 | STB resource utilization | Capture CPU/memory/disk at idle and during ordinary app browsing; compare configured limits | [Resource snapshots](#perf-02--container-resource-utilization) |
 | PERF-03 | Poster delivery and storage | Measure actual file count/bytes and representative image loading; do not estimate from design resolution | [Poster storage](#perf-03--poster-storage); delivery timing pending |
 | UX-01 | Usability and visual consistency | Compare physical-device screens against approved design; record device, observed defects and retest | [Functional evidence matrix](#3-manual-functional-and-integration-test-matrix) |
-| APK-01 | Standalone Android operation | Install signed APK, stop Metro, test over mobile data and record APK hash/version | Pending release; no evidence yet |
+| APK-01 | Standalone Android operation | Install signed APK, stop Metro, test over mobile data and record APK hash/version | Historical baseline: pending; final operator-reported acceptance in [Section 5](#android-release-regression--15-december-2026); network conditions not recorded |
 
 The configured limits below are deployment settings, not measured consumption. Actual samples are recorded separately in the measurement record:
 
@@ -437,7 +462,7 @@ Source: operator-supplied STB terminal output, `2026-12-09T12:08:08+00:00` (19:0
 | REL-01 Live service health | CI smoke PASS; 20 internal gateway Core health probes HTTP 200; public curl Core/integration health HTTP 200; initial Python probe FAIL retained | CI evidence in Section 2, operator gateway logs, public curl response and retest CSV |
 | REL-02 Backup integrity and foreign-key check | PASS; consistent snapshot, integrity ok, 0 FK violations, schema 10; both services healthy after backup | Operator terminal output, 2026-12-09 12:08 UTC |
 | UX-01 Manual functional observations and startup/visual evaluation | 38/44 original operator-reported passes; ORG-12 subsequently reported passed; screenshot review pending; PRT-13 device retest pending | Operator tracker and linked evidence in Section 3 |
-| APK-01 Standalone Android operation | NOT RUN | — |
+| APK-01 Standalone Android operation | Historical 9 December baseline: NOT RUN; superseded for the reported acceptance scope on 15 December | [Android release regression](#android-release-regression--15-december-2026) |
 
 These records are suitable for a descriptive evaluation of observed resource use, successful public HTTPS timing and the client-specific access discrepancy. The exact cause of the initial access failure is not established. No performance SLA, peak-load headroom, independent uptime estimate, or case-level mobile pass rate is established. Manual case reports are tracked separately from independently reviewed evidence. No verified device pass rate is established.
 
@@ -504,8 +529,7 @@ For each execution, append a record using this format:
 | --- | --- | --- | --- | --- | --- |
 | `<ID>` | `<ISO time / SHA>` | `<device, OS, mode, API origin>` | `<observed behavior>` | `NOT RUN` | `<sanitized file or access-controlled link>` |
 
-After producing the Android release APK, record its version, source commit and SHA-256 (PowerShell: `Get-FileHash -Algorithm SHA256 .\Aplikasi_Release.apk`). Install on an authorized Android device, stop Metro and confirm startup, authentication, posters, registration, organizer management, external integrations, session persistence and logout over mobile data. Retest relevant cases from the matrix with `APK` in the environment field; Expo Go results are not automatically release results. Record the actual APK distribution link only after a successful build and installation.
-
+For future Android release builds, record the version, source commit and SHA-256 (PowerShell: `Get-FileHash -Algorithm SHA256 .\Aplikasi_Release.apk`). Install on an authorized Android device, stop Metro and confirm startup, authentication, posters, registration, organizer management, external integrations, session persistence and logout over mobile data. Retest relevant cases from the matrix with `APK` in the environment field; Expo Go results are not automatically release results. Record the actual APK distribution link only after a successful build and installation. The corrected 15 December release record follows; it does not establish that the entire procedure was executed.
 
 ### Android release regression — 15 December 2026
 
@@ -532,30 +556,30 @@ This supplemental record preserves the earlier Expo Go baseline and historical `
 
 | ID | Acceptance scenario | Result |
 | --- | --- | --- |
-| APK-R01 | Application opens without Metro or Expo Go | PASS |
-| APK-R02 | Temporary diagnostic header is absent | PASS |
-| APK-R03 | Organizer login | PASS |
-| APK-R04 | Organizer logout | PASS |
-| APK-R05 | Participant login | PASS |
-| APK-R06 | Participant logout | PASS |
-| APK-R07 | Dashboard tabs and event details | PASS |
-| APK-R08 | Account registration | PASS |
-| APK-R09 | Android Back cannot access protected screens after logout | PASS |
-| APK-R10 | Authenticated session persists after restarting | PASS |
+| APK-R01 | Application opens without Metro or Expo Go | REPORTED |
+| APK-R02 | Temporary diagnostic header is absent | REPORTED |
+| APK-R03 | Organizer login | REPORTED |
+| APK-R04 | Organizer logout | REPORTED |
+| APK-R05 | Participant login | REPORTED |
+| APK-R06 | Participant logout | REPORTED |
+| APK-R07 | Dashboard tabs and event details | REPORTED |
+| APK-R08 | Account registration | REPORTED |
+| APK-R09 | Android Back cannot access protected screens after logout | REPORTED |
+| APK-R10 | Authenticated session persists after restarting | REPORTED |
 
 #### Release evidence inventory
 
-The following filenames were supplied by the operator. Store reviewed, non-sensitive copies in `docs/testing/evidence/` before committing; the images have not been independently inspected.
+The following seven operator-supplied evidence images are already tracked under `docs/testing/evidence/`. They have not been independently inspected; their presence does not prove every acceptance criterion or establish that sensitive content has been reviewed.
 
 | Filename | Intended evidence |
 | --- | --- |
-| `APK-01-build-success.png` | Successful EAS build |
-| `APK-02-launcher-icon.jpg` | Installed application icon |
-| `APK-03-illustrated-splash.jpg` | Illustrated launch screen |
-| `APK-04-login.jpg` | Standalone login screen |
-| `APK-05-participant-discover.jpg` | Participant Discover |
-| `APK-06-organizer-dashboard.jpg` | Organizer Dashboard |
-| `APK-07-account-registration.jpg` | Account registration |
+| [`APK-01-build-success.png`](evidence/APK-01-build-success.png) | Successful EAS build |
+| [`APK-02-launcher-icon.jpg`](evidence/APK-02-launcher-icon.jpg) | Installed application icon |
+| [`APK-03-illustrated-splash.jpg`](evidence/APK-03-illustrated-splash.jpg) | Illustrated launch screen |
+| [`APK-04-login.jpg`](evidence/APK-04-login.jpg) | Standalone login screen |
+| [`APK-05-participant-discover.jpg`](evidence/APK-05-participant-discover.jpg) | Participant Discover |
+| [`APK-06-organizer-dashboard.jpg`](evidence/APK-06-organizer-dashboard.jpg) | Organizer Dashboard |
+| [`APK-07-account-registration.jpg`](evidence/APK-07-account-registration.jpg) | Account registration |
 
 Source: operator-confirmed standalone APK acceptance checklist, final file size and PowerShell SHA-256 output, and evidence filename inventory supplied on 15 December 2026. All ten scenarios were reported as passed. The EAS build listing subsequently supplied by the operator confirms the final build ID, source commit, version code, fingerprint, archive URL, and build times. Exact per-case timestamps and network conditions were not supplied. The checksum was transcribed from the operator's output, not recomputed from the binary by the documentation author. This record is not an independent device run or a claim that every earlier functional/integration test was repeated on the APK. Screenshots support visible states rather than proving all assertions. The initial EAS build `8f1aad35-4b55-4e73-acd4-d817ddfee40c` (commit `756781a1521d9e697448772081e0d69e9c135e2b`) completed compilation at 16:19:01 WIB on 15 December 2026 but failed live authentication acceptance. Do not distribute that superseded APK. The EAS archive link identifies the corrected build; its long-term availability and the submission mirror have not been verified.
 
@@ -565,4 +589,4 @@ Source: operator-confirmed standalone APK acceptance checklist, final file size 
 - Saved events are device-local, not a synchronized server-side favorites collection. In-app notifications are not device push or email delivery.
 - CourtSlot is read-only facility discovery and availability; no reservations are made. AERIVA is advisory and limited by forecast horizon/data quality. Geoapify search requires explicit user selection. Missing upstream data must remain distinguishable from normal empty results.
 - Current automated testing establishes the recorded assertions at the tested revision. Manual device, live provider, production resilience, usability and performance assessments require their own observations; no independent production load test or destructive recovery test is claimed.
-- Use the GitHub Actions baseline and case IDs to cite reproducible results in external evaluation documents. Keep academic analysis, report formatting, personal credentials and submission-only artifacts outside the repository.
+- Use the historical baseline or final GitHub Actions verification record, as appropriate to the revision being discussed, and case IDs to cite reproducible results in external evaluation documents. Keep academic analysis, report formatting, personal credentials and submission-only artifacts outside the repository.

@@ -45,7 +45,7 @@ Production gateway: `https://localloop.stei.fun`. Local standalone Swagger: `htt
 
 Data routes require a valid LocalLoop bearer JWT; planning routes require the organizer role. `kind` is `assessment`, `recommendations`, or `planning-data`. Time windows use ISO 8601 offsets and are half-open (`[start,end)`). Event context skips online or indoor events and missing schedules or coordinates. Unknown venue types are not assumed to be indoor or outdoor.
 
-Successful and degraded responses contain `status`, `source`, `cached`, `data`, and optional `reason` and `retry_after_seconds`; event context also includes `event_id`. Statuses:
+Successful and degraded provider responses contain `status`, `source`, `cached`, `data`, and optional `reason` and `retry_after_seconds`; event context also includes `event_id`. HTTP error responses may use a different shape. Statuses:
 
 | Status | Meaning |
 | --- | --- |
@@ -54,7 +54,7 @@ Successful and degraded responses contain `status`, `source`, `cached`, `data`, 
 | `not_applicable` | The event does not require or cannot use this advisory |
 | `unavailable` | Provider or service cannot supply the information |
 
-Empty lists are valid results. Partial environmental results retain null indicators. Unknown events/facilities return 404, invalid input returns 400/422, authentication failure returns 401, and disallowed roles return 403.
+Empty lists are valid results. Partial environmental results retain null indicators. Unknown events/facilities return 404, invalid input returns 400/422, authentication failure returns 401, and disallowed roles return 403. Integration admission limits return 429 with `Retry-After`; unavailable or invalid Core authentication responses return 503. Provider-level failures can instead produce a degraded advisory with HTTP 200, so clients must inspect its `status` and `reason` rather than interpreting HTTP success as provider success.
 
 Example authenticated request from PowerShell (set `$token` privately to a valid organizer access token):
 
@@ -79,7 +79,7 @@ Base URL: `https://courtslot.stei.fun`. Authentication: provider-issued `X-API-K
 | `/api/public/facilities/{facility_id}` | Facility detail |
 | `/api/public/facilities/{facility_id}/availability` | Availability by unit and time range |
 
-City and type are exact case-insensitive filters. Geographic filtering uses paired WGS84 `lat`/`lon`; radius requires both. Default page size is 20, maximum 100; retain filters when using `next_cursor`. Closed facilities may appear. Missing coordinates and detail URLs may be null. IDs support alphanumeric characters, underscore, hyphen and dot (maximum 128 characters).
+City and type are exact case-insensitive filters. Geographic filtering uses paired WGS84 `lat`/`lon`; radius requires both. Default page size is 20, maximum 100; retain filters when using `next_cursor`. Closed facilities may appear. Missing coordinates and detail URLs may be null. LocalLoop facility path IDs must match `^[A-Za-z0-9_-][A-Za-z0-9_.-]*$` (1–128 characters).
 
 Availability accepts zoned ISO 8601 `start`/`end`, a positive interval of at most 31 days, and returns complete 60-minute slots within the range. Slot status is `available`, `full`, or `closed`; `remaining_capacity` may be null. Do not infer availability for missing intervals or equate facility capacity with event capacity. A facility association is a reference, not a booking.
 
@@ -103,7 +103,7 @@ References: [AERIVA repository](https://github.com/AthallaAnanda/AERIVA), [provi
 
 ### Optional venue geocoding
 
-Geoapify resolves organizer-submitted venue queries. Results contain `data.items` (label, `lat`, `lon`, result type, confidence) and `data.attribution`. The adapter returns Indonesian OpenStreetMap amenity, building and street matches; city/region centroids are not substituted. A street match is approximate. The organizer explicitly confirms a match; an unresolved address does not block publication. Changing a selected address invalidates old coordinates.
+Geoapify resolves organizer-submitted venue queries. The `query` is 3–240 characters, whitespace is normalized, and control characters remaining after normalization are rejected. The provider request asks for at most five results. Results contain `data.items` (label, `lat`, `lon`, result type, confidence) and `data.attribution`. The adapter returns Indonesian OpenStreetMap amenity, building and street matches; city/region centroids are not substituted. A street match is approximate. The organizer explicitly confirms a match; an unresolved address does not block publication. Changing a selected address invalidates old coordinates.
 
 Create a key via [Geoapify](https://myprojects.geoapify.com/) and consult [provider pricing and limits](https://www.geoapify.com/pricing/). The adapter limits attempts per process to 2,000 per rolling 24 hours and four per second, with one request per submitted search, no automatic retry and no server-side search cache. Counters reset on restart. Missing credentials or quota exhaustion returns an unavailable result. Display returned Geoapify and OpenStreetMap attribution with the results and reused geocoded location. Only the venue query is sent, never the user JWT. Avoid private addresses and upstream URL logging (the key is a query parameter).
 
@@ -113,7 +113,7 @@ JWTs are validated through Core `/api/auth/me`; published event metadata is read
 
 - Ten-second request budget includes authentication (up to three seconds); at most one retry for transient GET network faults and 502/503/504.
 - HTTP 429 is not automatically retried; numeric `Retry-After` is retained.
-- Validated responses may be cached for up to five minutes (availability: one minute), subject to provider directives. `no-store`, `no-cache` and `private` disable caching; AERIVA's documented `no-store` must be honored.
+- Validated provider responses may be cached internally for up to five minutes (availability: one minute), subject to provider directives. `no-store`, `no-cache` and `private` disable caching; AERIVA's documented `no-store` must be honored. The integration service itself sets `Cache-Control: no-store` on HTTP responses; this is separate from its internal provider-result cache.
 - Per-process admission limits: 120 authentication attempts, 25 authenticated requests total, 15 per user per rolling minute. Separate provider budgets are 50 attempts per rolling minute, including retries, below the shared 60-request target.
 - Use one worker/active instance unless rate limiting becomes shared. Protect ingress with HTTPS and gateway limits. Keep all credentials on the server.
 

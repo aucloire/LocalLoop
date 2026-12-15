@@ -1,6 +1,6 @@
 # LocalLoop mobile app
 
-The Expo Router application implements participant and organizer experiences against the LocalLoop Core and contextual planning APIs. It uses React Native, TypeScript, Inter fonts and Figma-derived theme tokens. Authentication and role routing use the server account; no role switch is available within an account.
+The Expo Router application implements participant and organizer experiences against the LocalLoop Core and contextual planning APIs. The current dependency configuration uses Expo SDK 58, React Native 0.88.2, React 19.3.0, TypeScript, Inter fonts and Figma-derived theme tokens. Authentication and role routing use the server account; no role switch is available within an account.
 
 ## Getting started
 
@@ -47,7 +47,7 @@ For a physical phone, local services must bind an accessible LAN interface; Dock
 
 Questions are fetched using real event IDs; answers are optional and shared only with explicit consent. Organizers may add up to three questions to a draft, one per save, with two to six options each. The current API does not edit or delete saved questions. Aggregate distributions may be suppressed for privacy.
 
-Saved events and session credentials use device-local storage; saved events are not synchronized with another phone. The inbox is in-app, not OS push. External availability is advisory; environmental recommendations never automatically reschedule an event.
+Saved events and session credentials use device-local SecureStore storage. Saved events are scoped to the signed-in participant account, retain at most 50 event IDs, and are not synchronized with another phone. The inbox is in-app, not OS push. External availability is advisory; environmental recommendations never automatically reschedule an event.
 
 ## Source layout
 
@@ -71,6 +71,8 @@ npx expo-doctor
 ```
 
 Automated checks do not replace a physical-device test. Verify both account roles, catalog filters, posters, registration with and without consent, waitlist, reconfirmation, notifications, draft publication, attendance and audience insights. For the integration UI, test an open facility with a future time range, a confirmed address, supported forecast dates, dates outside the forecast horizon, and indoor venue handling. Use real provider responses; degraded states are expected when a provider cannot supply data.
+
+At the [15 December 2026 verification revision](https://github.com/aucloire/LocalLoop/commit/9e852592842ae3cf153cbd23e4d2c0bcfef0fc0c), all 92 Node tests passed, along with TypeScript and Expo dependency checks. See the [final CI record](../docs/testing/README.md#final-automated-verification--15-december-2026).
 
 ## Android distribution
 
@@ -120,6 +122,8 @@ $APK = "$HOME\Downloads\Aplikasi_Release.apk"
 ```
 
 The checksum identifies this tested artifact, not every future build of version `0.1.0`. The final [EAS build record](https://expo.dev/accounts/localloop-team/projects/localloop/builds/697d3315-900e-452b-9489-4f6eaf68c129) identifies build `697d3315-900e-452b-9489-4f6eaf68c129` at source commit [`a572ac04738578787aadf8a0d063143a1b55aff7`](https://github.com/aucloire/LocalLoop/commit/a572ac04738578787aadf8a0d063143a1b55aff7), Android version code `1`, Expo SDK `58.0.0`, and fingerprint `0a66c499311636b8e9a5bcae911c637f7c163bae`. The build completed on 15 December 2026 at 18:46:42 WIB (17 min 29 s). [Download the corrected APK from EAS](https://expo.dev/artifacts/eas/gWCqucwTqhI8BqxxhQf2B0oGiF0cYb4_-dNulyiDovg.apk). Verify the checksum after download; the long-term submission mirror has not yet been recorded. Keep APK binaries out of the Git tree. See the [Android release acceptance record](../docs/testing/README.md#android-release-regression--15-december-2026) for the reported device results.
+
+The recorded APK source commit and the merged verification revision `9e852592842ae3cf153cbd23e4d2c0bcfef0fc0c` have identical application source and configuration blobs; their Git trees differ only in two Markdown files and seven APK evidence images. This source comparison does not establish that a fresh EAS build would produce byte-identical output.
 
 ### Session navigation
 
