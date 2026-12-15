@@ -15,7 +15,6 @@ export async function uploadEventPoster(id: number, uri: string, token: string):
   const body = new FormData();
   const name = uri.toLowerCase();
   const type = name.endsWith('.png') ? 'image/png' : name.endsWith('.webp') ? 'image/webp' : 'image/jpeg';
-  // Expo fetch accepts Blob/File parts, not React Native's { uri, name, type } shim.
   body.append('file', new File(uri), `poster.${type.split('/')[1]}`);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 90000);

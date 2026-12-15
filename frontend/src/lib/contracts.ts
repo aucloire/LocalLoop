@@ -50,7 +50,6 @@ export function parseStoredSession(value: string | null, now = Date.now()): Stor
 }
 
 export function newStoredSession(response: TokenResponse, now = Date.now()): StoredSession {
-  // A small early-expiry margin avoids sending a token just as it expires.
   return { token: response.access_token, expiresAt: now + Math.max(1, response.expires_in - 30) * 1000 };
 }
 

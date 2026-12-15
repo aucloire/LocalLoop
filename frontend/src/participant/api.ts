@@ -52,7 +52,7 @@ export function availableCategories(events: Pick<Event, 'category'>[], requested
   return result;
 }
 
-export type LocationFilter = string; // 'all' or an actual published event location
+export type LocationFilter = string;
 
 export function eventQuery(options: {
   q?: string; category?: string; date?: DateFilter; location?: LocationFilter;
@@ -62,7 +62,6 @@ export function eventQuery(options: {
   if (options.category && options.category !== 'All') params.set('category', options.category);
   if (options.location && options.location !== 'all') {
     const value = options.location.trim().slice(0, 100);
-    // Preserve the legacy Bandung filter spelling for existing callers/tests.
     if (value) params.set('location', value.toLowerCase() === 'bandung' ? 'Bandung' : value);
   }
   const bounds = dateBounds(options.date, now);

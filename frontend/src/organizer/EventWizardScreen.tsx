@@ -78,11 +78,9 @@ export function EventWizardScreen({ eventId }: { eventId?: number }) {
     try {
       const questionIssue = validateInterestQuestion(form, existingQuestions);
       if (questionIssue) { setError(questionIssue); return; }
-      // Publishing requires valid input on all four steps, even if an old draft was loaded.
       const scheduleEntered = Boolean(form.day || form.startTime || form.endTime || form.location.trim());
       for (const current of publish || scheduleEntered ? [1, 2, 3] : [1]) {
         if (!publish && current === 3 && !form.interestPrompt.trim() && !form.interestOptions.trim() && !form.deadline) {
-          // A partial draft can omit scheduling/registration, but its capacity must still be valid.
           if (!/^[1-9]\d*$/.test(form.capacity)) { setError('Enter a positive capacity.'); return; }
           continue;
         }
@@ -112,7 +110,6 @@ export function EventWizardScreen({ eventId }: { eventId?: number }) {
         await updatePosterFraming(target, posterCrop, token);
         setPosterDirty(false);
       }
-      // Existing questions are immutable. Recover if a question was saved but its response was lost.
       if (form.interestPrompt.trim()) {
         const prompt = form.interestPrompt.trim();
         const options = form.interestOptions.split(',').map(option => option.trim());
@@ -133,7 +130,6 @@ export function EventWizardScreen({ eventId }: { eventId?: number }) {
       setHasChanges(false);
       router.replace({ pathname: '/organizer-event/[id]', params: { id: String(target) } });
     } catch (failure) {
-      // Keep the created draft ID if question creation or publishing fails; retry updates it, never creates a duplicate.
       setError(organizerError(failure));
     } finally { setBusy(false); }
   };

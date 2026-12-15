@@ -24,7 +24,6 @@ export function DashboardScreen() {
       const published = list.items.filter(x => x.status === 'published');
       if (!published.length) setPending(0);
       else {
-        // No guessed reminder counts. Show only if every owned event summary loads.
         const answers = await Promise.allSettled(published.map(x => getParticipationSummary(x.id, token)));
         if (answers.every(x => x.status === 'fulfilled')) {
           setPending(answers.reduce((sum, x) => sum + (x.status === 'fulfilled' ? x.value.reconfirmation_unanswered : 0), 0));

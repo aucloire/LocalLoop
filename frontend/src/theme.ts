@@ -20,6 +20,7 @@ export const theme = {
   accountSelectedRadius: 14,
   screenRadius: 24,
   fontRegular: 'Inter_400Regular',
+  fontMedium: 'Inter_500Medium',
   fontBold: 'Inter_700Bold',
   screenHeaderGap: 16,
   screenBodyGap: 20,
