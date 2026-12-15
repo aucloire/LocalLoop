@@ -31,7 +31,7 @@ test('Figma back button uses 36px blue circle and centered brand', () => {
 });
 test('password controls support show and hide, without spaced bullets', () => {
   const el = read('../src/ui/Elements.tsx');
-  const login = read('../app/login.tsx');
+  const login = read('../src/auth/SessionLanding.tsx');
   assert.match(el, /secureTextEntry=\{password && !visible\}/);
   assert.match(el, /eye-off-outline/);
   assert.match(el, /eye-outline/);
