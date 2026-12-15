@@ -59,7 +59,18 @@ docs/         Kontrak API dan panduan fitur
 .github/      Workflow CI dan rilis kontainer
 ```
 
-## Mulai menggunakan aplikasi
+## Unduh dan instal aplikasi
+
+Rilis Android LocalLoop versi `0.1.0` tersedia sebagai APK mandiri (`fun.stei.localloop`). Expo Go dan Metro tidak diperlukan untuk menjalankan aplikasi yang sudah terpasang.
+
+1. Unduh [Aplikasi_Release.apk (build final 15 Desember 2026)](https://expo.dev/artifacts/eas/gWCqucwTqhI8BqxxhQf2B0oGiF0cYb4_-dNulyiDovg.apk).
+2. Verifikasi SHA-256 sesuai [panduan rilis Android](frontend/README.md#release-artifact-and-verification).
+3. Instal APK pada perangkat Android. Jika diperlukan, izinkan instalasi dari sumber unduhan yang digunakan.
+4. Buka aplikasi dengan akses internet, lalu masuk atau buat akun peserta atau penyelenggara. Kedua API menggunakan HTTPS di `localloop.stei.fun`.
+
+Rilis ini menggunakan profil EAS `submission`. Sepuluh skenario penerimaan APK dilaporkan berhasil oleh operator; cakupan dan batasan bukti dicatat dalam [laporan pengujian](docs/testing/README.md#android-release-regression--15-december-2026). Ketersediaan jangka panjang tautan EAS dan mirror pengumpulan belum terverifikasi.
+
+## Pengembangan aplikasi dengan Expo Go
 
 Prasyarat: Git, Node.js 22.13 atau lebih baru, npm, dan Expo Go yang kompatibel dengan SDK proyek. Untuk menjalankan backend lokal, gunakan Python 3.11+ atau Docker Engine/Desktop dengan Compose.
 
@@ -129,6 +140,8 @@ npm run expo:check
 ```
 
 [GitHub Actions](https://github.com/aucloire/LocalLoop/actions) menjalankan pengujian Core, integrasi dan mobile. Workflow rilis menghasilkan citra AMD64/ARM64 dan konfigurasi Compose dengan digest yang tetap. Uji otomatis menggunakan respons penyedia terkontrol; pengujian perangkat fisik dan layanan eksternal tetap diperlukan.
+
+Pada revisi [`9e85259`](https://github.com/aucloire/LocalLoop/commit/9e852592842ae3cf153cbd23e4d2c0bcfef0fc0c) tanggal 15 Desember 2026, 488 pengujian Python (masing-masing pada Python 3.11 dan 3.12) dan 92 pengujian mobile lulus: total 580 kasus berdasarkan hitungan kedua suite tanpa menghitung ulang matriks versi Python. Pemeriksaan TypeScript, kompatibilitas dependensi Expo, migrasi skema 10, serta rilis kontainer juga lulus. Lihat [hasil CI final](docs/testing/README.md#final-automated-verification--15-december-2026) untuk log dan batasan pengujian.
 
 ## Batasan dan keamanan
 

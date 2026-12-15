@@ -58,8 +58,11 @@ Example: `/api/public/events?event_format=in_person&starts_from=2026-12-01T00:00
 | `venue_type` | `indoor`, `outdoor`, `mixed`, or `unknown` |
 | `courtslot_facility_id` | Associated facility, not a reservation ID |
 | `registration_opens_at`, `registration_closes_at` | Registration window in UTC |
+| `poster_file` | Optional poster file reference |
+| `poster_focus_x`, `poster_focus_y` | Poster framing focus coordinates; defaults to 0.5 each |
+| `poster_zoom` | Poster framing zoom; defaults to 1.0 |
 
-The required core fields are `id`, `title`, `status`, `capacity`, `waitlist_enabled`. Optional null fields are omitted. Consult the runtime schema for the complete response model and any newer optional fields. Timestamps use UTC ISO 8601. Latitude/longitude are supplied together when known (ranges −90..90 and −180..180).
+The required core fields are `id`, `title`, `status`, `capacity`, `waitlist_enabled`. Both null values and values equal to their response-model defaults are omitted by the partner routes. Clients must tolerate absent optional poster metadata; when framing values are absent, use the defaults above. Consult the runtime schema for the complete response model and any newer optional fields. Timestamps use UTC ISO 8601. Latitude/longitude are supplied together when known (ranges −90..90 and −180..180).
 
 Example detail response (illustrative, not an actual event):
 
