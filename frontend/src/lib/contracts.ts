@@ -70,3 +70,53 @@ export function signInError(email: string, password: string): string | null {
 export function destination(role: Role): '/participant-home' | '/organizer-home' {
   return role === 'organizer' ? '/organizer-home' : '/participant-home';
 }
+
+/** The session object stays identical across profile edits, but changes on login/restore. */
+export type RouteSession =
+  | { kind: 'loading' | 'signedOut' | 'offline' }
+  | { kind: 'signedIn'; profile: Pick<Profile, 'role'>; stored: StoredSession };
+
+export function sessionIdentity(state: RouteSession): StoredSession | RouteSession['kind'] {
+  return state.kind === 'signedIn' ? state.stored : state.kind;
+}
+
+/** Explicit allowlist: new routes are inaccessible until assigned an access policy. */
+const routeAccess: Readonly<Record<string, 'entry' | 'guest' | 'member' | Role>> = {
+  'index': 'entry',
+  'login': 'guest',
+  'register': 'guest',
+  'account-settings': 'member',
+  'participant-home': 'participant',
+  'explore': 'participant',
+  'event/[id]': 'participant',
+  'registration/[id]': 'participant',
+  'registration-result': 'participant',
+  'my-events': 'participant',
+  'participation/[id]': 'participant',
+  'cancel-registration/[id]': 'participant',
+  'reconfirmation/[id]': 'participant',
+  'participant-profile': 'participant',
+  'participant-notifications': 'participant',
+  'organizer-home': 'organizer',
+  'organizer-events': 'organizer',
+  'organizer-insights': 'organizer',
+  'organizer-profile': 'organizer',
+  'organizer-event/new': 'organizer',
+  'organizer-event/[id]': 'organizer',
+  'organizer-event/edit/[id]': 'organizer',
+  'organizer-event/edit-published/[id]': 'organizer',
+  'organizer-event/participants/[id]': 'organizer',
+  'organizer-event/reconfirmation/[id]': 'organizer',
+  'organizer-event/checkin/[id]': 'organizer',
+  'organizer-event/audience/[id]': 'organizer',
+  'organizer-event/evidence/[id]': 'organizer',
+};
+
+export function sessionRouteAllowed(name: string, state: RouteSession): boolean {
+  if (!Object.hasOwn(routeAccess, name)) return false;
+  const access = routeAccess[name];
+  if (access === 'entry') return true;
+  if (access === 'guest') return state.kind === 'signedOut';
+  if (state.kind !== 'signedIn') return false;
+  return access === 'member' || access === state.profile.role;
+}
